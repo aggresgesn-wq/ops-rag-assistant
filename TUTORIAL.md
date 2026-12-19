@@ -11,7 +11,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-填写 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DEEPSEEK_MODEL`、`SILICONFLOW_API_KEY`、`PGVECTOR_PASSWORD`、`WEBUI_ADMIN_PASSWORD`、`RAG_API_KEY`。内部令牌和密码请使用不同强随机值；不提交 `.env`。`OLLAMA_MODEL` 默认为 `deepseek-r1:1.5b`。改用 7B 时同步拉取相同标签。DeepSeek、SiliconFlow 会接收问题及文档内容，知识库必须脱敏。
+填写 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DEEPSEEK_MODEL`、`SILICONFLOW_API_KEY`、`PGVECTOR_PASSWORD`、`WEBUI_ADMIN_PASSWORD`、`RAG_API_KEY`。浏览器直连需要把 `WEBUI_URL` 和 `OPENWEBUI_URL` 设为 `http://<VM_IP>:3000`，`OLLAMA_BASE_URL` 设为 `http://<VM_IP>:11434`，并保持 `WEBUI_BIND_ADDRESS=0.0.0.0`、`OLLAMA_BIND_ADDRESS=0.0.0.0`；`<VM_IP>` 替换为实际虚拟机 IP。内部令牌和密码请使用不同强随机值；不提交 `.env`。`OLLAMA_MODEL` 默认为 `deepseek-r1:1.5b`。改用 7B 时同步拉取相同标签。DeepSeek、SiliconFlow 会接收问题及文档内容，知识库必须脱敏。
 
 ## 2. 拉取与启动
 
@@ -27,13 +27,14 @@ docker compose exec ollama ollama list
 
 > 如果 `ollama pull` 报 `redirect target not allowed: ... resolves to non-public 198.18.x.x`，说明虚拟机 DNS 返回的是代理的 Fake-IP。需要让 Ollama 使用代理，或把模型 registry/CDN 解析到真实公网 IP；本实验虚拟机在环境特定的 `compose.override.yaml` 中固定了真实 IP，这个覆盖文件不应提交到公共仓库。普通公网 DNS 环境不需要该处理。
 
-默认 WebUI 和 Ollama 端口仅发布至回环地址。远程虚拟机建议 SSH 隧道访问（不开公网 11434）：
+WebUI 和 Ollama 默认监听所有网卡，浏览器直接访问 `http://<VM_IP>:3000`；`<VM_IP>` 替换为实际虚拟机 IP。若系统启用了 firewalld，需要放行端口：
 
 ```bash
-ssh -N -L 3000:localhost:3000 root@<VM_IP>
+firewall-cmd --permanent --add-port=3000/tcp --add-port=11434/tcp
+firewall-cmd --reload
 ```
 
-浏览器访问 `http://localhost:3000`。若升级旧版 Open WebUI，原持久化设置可能覆盖环境变量：管理员设置 → Connections 中核对 Ollama 为 `http://ollama:11434`，OpenAI 兼容连接为 `http://rag-api:8000/v1`、令牌为 `RAG_API_KEY`；移除旧版 Open WebUI 中直接连接 DeepSeek 云端 API 的条目（DeepSeek API 现在由 rag-api 内部调用）。不要删除数据卷。
+若升级旧版 Open WebUI，原持久化设置可能覆盖环境变量：管理员设置 → Connections 中核对 Ollama 为 `http://ollama:11434`，OpenAI 兼容连接为 `http://rag-api:8000/v1`、令牌为 `RAG_API_KEY`，并确认数据库中 `webui.url` 与浏览器访问地址一致；移除旧版 Open WebUI 中直接连接 DeepSeek 云端 API 的条目（DeepSeek API 现在由 rag-api 内部调用）。不要删除数据卷。
 
 ## 3. 终端 LangChain 核心链
 

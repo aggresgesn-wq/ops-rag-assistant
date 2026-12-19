@@ -33,7 +33,7 @@ def env(name: str, default: str | None = None) -> str:
 
 
 def main() -> None:
-    base = env("OPENWEBUI_URL", "http://localhost:3000").rstrip("/")
+    base = env("OPENWEBUI_URL").rstrip("/")
     local_files = sorted(Path(__file__).parent.glob("0*.md"))
     local_names = {path.name for path in local_files}
     session = requests.Session()

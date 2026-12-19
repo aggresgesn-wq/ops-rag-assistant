@@ -75,7 +75,7 @@ rag-lab/
 
 ## 快速使用（仅为复现说明）
 
-在 Linux Docker 主机中复制 `.env.example` 为 `.env`，填入 DeepSeek API Key、SiliconFlow API Key、数据库密码、管理员密码、内部 `RAG_API_KEY`，并配置 `WEBUI_URL=http://localhost:3000`、`OPENWEBUI_URL=http://localhost:3000`、`OLLAMA_BASE_URL=http://localhost:11434`。默认本地回环访问，Ollama 和内部 API 不直接对公网暴露。
+在 Linux Docker 主机中复制 `.env.example` 为 `.env`，填入 DeepSeek API Key、SiliconFlow API Key、数据库密码、管理员密码、内部 `RAG_API_KEY`，并配置 `WEBUI_URL=http://<VM_IP>:3000`、`OPENWEBUI_URL=http://<VM_IP>:3000`、`OLLAMA_BASE_URL=http://<VM_IP>:11434`、`WEBUI_BIND_ADDRESS=0.0.0.0`、`OLLAMA_BIND_ADDRESS=0.0.0.0`；将 `<VM_IP>` 替换为实际虚拟机 IP，并在防火墙放行 `3000/tcp` 和 `11434/tcp`。
 
 ```bash
 cp .env.example .env
@@ -91,7 +91,7 @@ docker compose run --rm rag-cli test_chain.py
 docker compose run --rm rag-cli evaluate.py
 ```
 
-浏览器通过 SSH 隧道访问 `http://localhost:3000`，选择 **ops-rag**，即调用 LCEL 自定义链；该链使用 DeepSeek API 生成，终端和网页共用同一实现。不要为 ops-rag 再挂载 Open WebUI 原生知识库，避免重复检索。直接选择 `deepseek-r1:1.5b` 模型只用于 Ollama 本地聊天或原生知识库对照，不能算作自定义 LangChain RAG 的实测。
+浏览器直接访问 `http://<VM_IP>:3000`，选择 **ops-rag**，即调用 LCEL 自定义链；该链使用 DeepSeek API 生成，终端和网页共用同一实现。不要为 ops-rag 再挂载 Open WebUI 原生知识库，避免重复检索。直接选择 `deepseek-r1:1.5b` 模型只用于 Ollama 本地聊天或原生知识库对照，不能算作自定义 LangChain RAG 的实测。
 
 详见 [部署教程](TUTORIAL.md) 和 [验收清单](ACCEPTANCE.md)。
 

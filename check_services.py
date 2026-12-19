@@ -31,7 +31,7 @@ def check():
     }
 
     try:
-        web_base = env("OPENWEBUI_URL", "http://localhost:3000").rstrip("/")
+        web_base = env("OPENWEBUI_URL").rstrip("/")
         response = requests.get(web_base + "/health", timeout=10)
         if response.status_code != 200:
             return 2, "Open WebUI 健康检查失败：" + str(response.status_code)
@@ -99,7 +99,7 @@ def check():
             return 3, "DeepSeek API 返回空内容"
         print("DeepSeek API 对话通过：" + str(payload.get("model", "")) + " -> " + ds_answer[:30])
 
-        ollama = env("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+        ollama = env("OLLAMA_BASE_URL").rstrip("/")
         model = env("OLLAMA_MODEL", "deepseek-r1:1.5b")
         response = requests.get(ollama + "/api/tags", timeout=15)
         response.raise_for_status()
