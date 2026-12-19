@@ -7,8 +7,8 @@
 
 这份教程按仓库当前代码逐步执行。完成后你会得到一套本地运维故障问答系统：终端 RAG、Open WebUI 网页端、网页知识库、六题验收脚本和可重复执行的巡检脚本。
 
-> **操作位置：全部在虚拟机内部完成**<br>
-> 本教程的命令都在虚拟机终端执行，浏览器也在虚拟机内部打开 `http://<VM_IP>:3000`。
+> **操作位置：全部在 Linux 虚拟机内部完成**<br>
+> 本教程的 Docker 和 Python 命令都在 Linux 虚拟机终端执行；Python 脚本在虚拟机的 `.venv` 中运行，浏览器也在虚拟机内部打开 `http://<VM_IP>:3000`。
 
 > **关于模型与 Ollama 的说明**<br>
 > 仓库 About 简介写的是“基于 Docker、LangChain 与 Ollama，采用 Qwen3-Embedding-8B 嵌入、Qwen3-Reranker-8B 重排和 DeepSeek 对话的运维故障问答系统”。当前仓库实际运行的是 API 模型版：嵌入、重排由 SiliconFlow 的 Qwen3 模型完成，对话由 DeepSeek 完成。`compose.yaml` 中没有 Ollama 服务，且设置了 `ENABLE_OLLAMA_API: "false"`。按本教程复现**不需要安装 Ollama、BGE-M3 或 GPU**。如果你需要的是本地 Ollama 版本，需要另外修改模型接入代码，不能直接照搬本教程。
@@ -220,7 +220,124 @@ docker compose up -d --force-recreate open-webui
 
 `docker compose exec` 需要 Open WebUI 容器已经在运行。若还没启动，请先按第 4 节执行 `docker compose up -d`，再用上面的命令更新旧数据卷的 `webui.url`。
 
-## 4. 启动 Docker Compose
+## 4. Docker 文件与启动
+
+### 4.1 Docker 相关文件清单
+
+本项目使用两个官方镜像，不需要自己编写 Dockerfile。Docker 相关文件和目录如下：
+
+| 文件/对象 | 是否由 Docker 使用 | 说明 |
+|---|---|---|
+| `compose.yaml` | 是 | 定义 Open WebUI 和 pgvector 两个服务、端口、网络和命名卷 |
+| `.env` | 是 | Compose 变量来源，保存 API Key、pgvector 密码、管理员账号和 `WEBUI_URL` |
+| `.env.example` | 否 | `.env` 的模板，不含真实密钥 |
+| `requirements.txt` | 否，Linux Python 使用 | 终端 RAG 和巡检脚本的 Python 依赖 |
+| `Dockerfile` | 无 | 本项目没有自定义 Dockerfile；两个服务直接使用官方镜像 |
+| `rag.py`、`evaluate.py`、`test_rag.py`、`check_services.py`、`setup_knowledge_base.py` | 否 | 在 Linux 虚拟机的 `.venv` 中执行，不在 Open WebUI 容器内执行 |
+| `knowledge` 命名卷 | 是 | 运行时自动创建，挂载到 Open WebUI 的 `/app/backend/data` |
+| `pgvector` 命名卷 | 是 | 运行时自动创建，挂载到 pgvector 的 `/var/lib/postgresql/data` |
+
+Docker 容器内部的数据目录：
+
+- Open WebUI 容器：`/app/backend/data`，保存 `webui.db`、管理员、对话、知识库元数据和 RAG 配置；对应 `rag-lab_knowledge` 卷。
+- pgvector 容器：`/var/lib/postgresql/data`，保存 PostgreSQL 数据、`document_chunk` 表和 HNSW 索引；对应 `rag-lab_pgvector` 卷。
+
+这些运行时文件由容器和 Docker 自动创建，不需要手工写入宿主机目录。
+
+### 4.2 `compose.yaml` 完整内容
+
+仓库中已有的 `compose.yaml` 内容如下。如果你从空目录手工重建 Docker 配置，可以把下面内容完整写入 `compose.yaml`；需要保留缩进和两处 `${...}` 变量引用：
+
+```yaml
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main-slim
+    restart: unless-stopped
+    depends_on:
+      pgvector:
+        condition: service_healthy
+    environment:
+      OPENAI_API_BASE_URL: ${DEEPSEEK_BASE_URL}/v1
+      OPENAI_API_KEY: ${DEEPSEEK_API_KEY}
+      OPENAI_API_BASE_URLS: ${DEEPSEEK_BASE_URL}/v1
+      OPENAI_API_KEYS: ${DEEPSEEK_API_KEY}
+      ENABLE_OPENAI_API: "true"
+      ENABLE_OLLAMA_API: "false"
+      HF_ENDPOINT: https://hf-mirror.com
+      WEBUI_URL: ${WEBUI_URL}
+      WEBUI_ADMIN_EMAIL: ${WEBUI_ADMIN_EMAIL}
+      WEBUI_ADMIN_PASSWORD: ${WEBUI_ADMIN_PASSWORD}
+      WEBUI_ADMIN_NAME: ${WEBUI_ADMIN_NAME}
+      PGVECTOR_DB_URL: postgresql+psycopg://openwebui:${PGVECTOR_PASSWORD}@pgvector:5432/openwebui
+      # Qwen3-Embedding-8B 支持 MRL 降维；pgvector 的 halfvec HNSW 上限为 4000 维。
+      # 通过 Open WebUI 的前缀字段扩展，为 OpenAI 兼容嵌入请求附加 dimensions=2048。
+      PGVECTOR_INITIALIZE_MAX_VECTOR_LENGTH: "2048"
+      PGVECTOR_USE_HALFVEC: "true"
+      EMBEDDING_ENGINE: openai
+      EMBEDDING_MODEL: Qwen/Qwen3-Embedding-8B
+      EMBEDDING_OPENAI_API_BASE_URL: ${SILICONFLOW_BASE_URL}
+      EMBEDDING_OPENAI_API_KEY: ${SILICONFLOW_API_KEY}
+      EMBEDDING_PREFIX_FIELD_NAME: dimensions
+      EMBEDDING_QUERY_PREFIX: "2048"
+      EMBEDDING_CONTENT_PREFIX: "2048"
+      RERANKING_ENGINE: external
+      RERANKING_MODEL: Qwen/Qwen3-Reranker-8B
+      EXTERNAL_RERANKER_URL: ${SILICONFLOW_BASE_URL}/rerank
+      EXTERNAL_RERANKER_API_KEY: ${SILICONFLOW_API_KEY}
+      EXTERNAL_RERANKER_TIMEOUT: "120"
+      ENABLE_HYBRID_SEARCH: "true"
+      RAG_TEMPLATE: |
+        你是一个严谨的运维知识库助手。只能依据下方 <context> 中检索到的资料回答，禁止使用你自己的知识补充、猜测或编造。
+        引用资料时使用系统标记：整篇资料用 [1] 这样的编号；具体段落用资料中的段落标记，如 [1#1] 或 [1#1][1#2]。
+        如果 <context> 中的资料不足以回答问题，只输出：资料不足。不要输出其他解释、来源或推测。
+        使用与用户问题相同的语言回答，不要复述 <context> 或 <source> 标签。
+
+        <context>
+        {{CONTEXT}}
+        </context>
+    ports:
+      - "0.0.0.0:3000:8080"
+    volumes:
+      - knowledge:/app/backend/data
+    networks: [ai]
+
+  pgvector:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: openwebui
+      POSTGRES_USER: openwebui
+      POSTGRES_PASSWORD: ${PGVECTOR_PASSWORD}
+    volumes:
+      - pgvector:/var/lib/postgresql/data
+    networks: [ai]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openwebui -d openwebui"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  ai:
+    driver: bridge
+volumes:
+  knowledge: {}
+  pgvector: {}
+```
+
+`compose.yaml` 中各个变量的值来自 `.env`，不要把 API Key 或真实密码直接写进 `compose.yaml`。`compose.yaml` 和 `.env` 必须放在同一个项目目录（本教程为 `~/rag-lab`）；`.env` 的完整字段和填写要求见第 3.2 节。
+
+### 4.3 为什么没有 Dockerfile
+
+本项目没有自定义 `Dockerfile`，因为：
+
+- Open WebUI 使用官方镜像 `ghcr.io/open-webui/open-webui:main-slim`，镜像中包含 Python 后端和 Open WebUI 前端；
+- pgvector 使用官方镜像 `pgvector/pgvector:pg16`，镜像中包含 PostgreSQL 16 和 `vector` 扩展；
+- `rag.py`、`evaluate.py` 等 Python 脚本不运行在容器里，而是在 Linux 虚拟机宿主机的 `.venv` 中执行。
+
+因此 Docker 部分只需要 `compose.yaml` 和 `.env`，不需要自定义构建镜像。这样也方便调试 API Key、文档和终端 RAG。
+
+### 4.4 启动与检查容器
 
 确认 `.env` 已保存，然后启动：
 
@@ -254,9 +371,34 @@ docker compose logs --tail 50 open-webui
 
 如果日志显示正在创建管理员、加载数据库或连接向量库，稍等再查。`pgvector` 的 5432 端口只存在于 Docker 内部网络，不需要映射到宿主机。
 
-## 5. 安装 Python 依赖
+## 5. 在 Linux 虚拟机中运行 Python
 
-在项目目录中创建虚拟环境并安装依赖：
+### 5.1 Python 在哪里执行
+
+本项目的 Python 部分必须在 **Linux 虚拟机内部**执行，不是在 Windows 上执行，也不在 Open WebUI 容器里执行：
+
+- `rag.py`：终端 RAG 问答；
+- `evaluate.py`：六题验收；
+- `test_rag.py`：离线测试；
+- `check_services.py`：网页知识库、DeepSeek 和 Qwen3 巡检；
+- `setup_knowledge_base.py`：创建并同步网页知识库。
+
+请在虚拟机里打开 Linux 终端后执行下面的命令。Docker 命令用于启动网页服务；Python 命令用于运行终端 RAG 和测试，两者的环境不要混在一起。
+
+### 5.2 Python 依赖文件
+
+`requirements.txt` 的完整内容：
+
+```text
+langchain-openai==1.8.11
+python-dotenv==1.2.4
+requests==2.34.2
+tiktoken==0.9.0
+```
+
+### 5.3 Ubuntu 24.04 环境
+
+如果使用 Ubuntu Desktop 24.04，在虚拟机终端中执行：
 
 ```bash
 cd ~/rag-lab
@@ -267,7 +409,27 @@ python -m pip install -r requirements.txt
 python --version
 ```
 
-Ubuntu 24.04 自带 Python 3.12；本教程验证时使用 Python 3.12.16。若使用 CentOS 7，系统 Python 可能是 3.6，请按照 README 中的 `uv` 方式安装独立 Python 3.12，再创建 `.venv`。
+预期看到 Python 3.12.x。本教程验证时使用 Python 3.12.16。
+
+### 5.4 CentOS 7.9 实测环境
+
+CentOS 7.9 的系统 `python3` 可能是 3.6，版本过旧，不能用于本项目。使用 `uv` 安装独立的 Python 3.12，再创建 `.venv`：
+
+```bash
+cd ~/rag-lab
+export PATH="$HOME/.local/bin:$PATH"
+which uv || curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+uv python install 3.12
+uv venv --python 3.12 .venv
+source .venv/bin/activate
+python --version
+uv pip install --python .venv/bin/python -r requirements.txt
+```
+
+如果 `uv` 已经安装，可以跳过 `curl` 安装命令。执行 `which python` 应指向 `~/rag-lab/.venv/bin/python`。
+
+### 5.5 运行 Python 命令
 
 之后本教程出现的 `python` 命令都假设虚拟环境已经激活，例如：
 
@@ -280,6 +442,8 @@ python rag.py "Open WebUI 模型列表为空，应该怎样处理？"
 ```bash
 .venv/bin/python rag.py "Open WebUI 模型列表为空，应该怎样处理？"
 ```
+
+不要在 Windows PowerShell/CMD 里执行这些 Python 命令。终端 RAG 读取的是 Linux 虚拟机里 `~/rag-lab` 下的文档和 `.env`。
 
 ## 6. 创建网页知识库并巡检
 
