@@ -1,0 +1,7 @@
+﻿问题,期望文件,人工核对要点,候选文档与得分,回答,耗时秒,来源或拒答检查,人工判定
+ACR 镜像大小为空是否说明推送失败？,01-acr.md,不能仅凭大小判断，说明 OCI 解析问题,候选 01-acr.md rerank=0.9995 hybrid=0.7431,此项目中，ACR 个人版控制台对 OCI manifest 解析不完整，不能仅凭大小为空认定推送失败。 [01-acr.md],2.7,符合,通过
+test:2c14dbc 有多少层？,01-acr.md,13 层，限定该标签,候选 01-acr.md rerank=0.9992 hybrid=0.3519,改用 Docker V2 manifest 重新推送后，测试镜像 test:2c14dbc 显示 543.716 MB，共 13 层。 [01-acr.md],1.21,符合,通过
+Pod 拉取私有镜像未授权，应该核对什么？,02-pull.md,命名空间、Secret 与 imagePullSecrets,候选 02-pull.md rerank=0.9997 hybrid=0.6988,先查看 Pod 事件，若提示未授权，检查对应命名空间中的 docker-registry 类型 Secret，核对 Deployment 中 imagePullSecrets 的名称及仓库域名。重新检查 Pod 事件和就绪状态。 [02-pull.md],1.06,符合,通过
+Jenkins 构建 #53 成功能证明应用已更新吗？,03-jenkins.md,占位输出不能证明部署成功,候选 03-jenkins.md rerank=0.9976 hybrid=0.7350,构建 #11 与 #53 的部署阶段为占位输出，成功状态不能证明应用已更新。 [03-jenkins.md],1.45,符合,通过
+生产集群有多少个节点？,,资料不足,候选 02-pull.md rerank=0.0000 hybrid=0.2520,资料不足,0.52,符合,通过
+test:2c14dbc 的镜像漏洞数量是多少？,,资料不足,候选 01-acr.md rerank=0.9719 hybrid=0.3695,资料不足,0.84,符合,通过

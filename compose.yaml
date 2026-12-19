@@ -1,0 +1,26 @@
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main-slim
+    restart: unless-stopped
+    environment:
+      OPENAI_API_BASE_URL: ${DEEPSEEK_BASE_URL}/v1
+      OPENAI_API_KEY: ${DEEPSEEK_API_KEY}
+      OPENAI_API_BASE_URLS: ${DEEPSEEK_BASE_URL}/v1
+      OPENAI_API_KEYS: ${DEEPSEEK_API_KEY}
+      ENABLE_OPENAI_API: "true"
+      ENABLE_OLLAMA_API: "false"
+      HF_ENDPOINT: https://hf-mirror.com
+      WEBUI_URL: http://192.168.80.154:3000
+      WEBUI_ADMIN_EMAIL: ${WEBUI_ADMIN_EMAIL}
+      WEBUI_ADMIN_PASSWORD: ${WEBUI_ADMIN_PASSWORD}
+      WEBUI_ADMIN_NAME: ${WEBUI_ADMIN_NAME}
+    ports:
+      - "0.0.0.0:3000:8080"
+    volumes:
+      - knowledge:/app/backend/data
+    networks: [ai]
+networks:
+  ai:
+    driver: bridge
+volumes:
+  knowledge: {}

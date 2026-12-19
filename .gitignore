@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+pull.log
+pull.pid
+template.csv
+results-*.csv
