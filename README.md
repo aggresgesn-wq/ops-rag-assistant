@@ -5,15 +5,18 @@
 >
 > 状态：已在目标虚拟机完成部署并通过六题验收；终端 RAG 与 Open WebUI 网页知识库均已实测，完整记录见 [ACCEPTANCE.md](ACCEPTANCE.md)。
 
-本项目在项目二原始设计的基础上，按实际要求调整为：
+## 模型与用途
 
-- **文档嵌入**：SiliconFlow 提供的 `Qwen/Qwen3-Embedding-8B`
-- **重排**：SiliconFlow 提供的 `Qwen/Qwen3-Reranker-8B`
-- **对话与摘录**：DeepSeek API（默认 `deepseek-chat`）
+| 模型 | 用途 |
+|---|---|
+| `Qwen/Qwen3-Embedding-8B` | 文档与问题向量化；终端 RAG 使用默认 4096 维，网页知识库使用 2048 维以适配 pgvector HNSW |
+| `Qwen/Qwen3-Reranker-8B` | 对召回候选重新评分、重排 |
+| DeepSeek（终端 `deepseek-chat`，网页 `deepseek-flash`） | 终端问答摘录和 Open WebUI 网页对话 |
+
 - **知识文档**：保留项目一的三篇脱敏 Markdown 文档，终端 RAG 与网页知识库共用
 - **网页入口**：Open WebUI，支持普通 DeepSeek 对话与 Knowledge 知识库
-- **网页知识库**：pgvector + `Qwen/Qwen3-Embedding-8B`（MRL 2048 维）+ `Qwen/Qwen3-Reranker-8B`，DeepSeek 带引用回答
-- **Docker**：Compose 启动 Open WebUI 与 pgvector 容器，不再下载本地 Ollama 和 BGE-M3 模型
+- **网页知识库**：pgvector、Qwen3 Embedding、Qwen3 Reranker 与 DeepSeek 带引用回答
+- **Docker**：Compose 启动 Open WebUI 与 pgvector 容器
 - **Open WebUI 镜像**：`main-slim`（不含本地 ML 组件；本项目所有嵌入和重排都走 API）
 
 ## 真实结果截图
@@ -48,7 +51,7 @@
      -> 不通过：资料不足
 ```
 
-检索公式沿用原方案的混合分：
+检索使用混合分：
 
 ```text
 hybrid = 0.60 * cosine_similarity + 0.40 * keyword_coverage
@@ -116,7 +119,7 @@ chmod 600 .env
 
 运行时使用 `.venv/bin/python`，例如 `.venv/bin/python rag.py "..."`；本 README 后面的 `python` 命令均假定已经执行过 `source .venv/bin/activate`。
 
-`.env` 中需要填写 DeepSeek 和 SiliconFlow 的 API Key，以及 `WEBUI_ADMIN_EMAIL`、`WEBUI_ADMIN_PASSWORD` 和 pgvector 的 `PGVECTOR_PASSWORD`；不要把 `.env` 上传到公开仓库。`PGVECTOR_PASSWORD` 只会作为 pgvector 容器与 Open WebUI 内部连接密码，pgvector 的 5432 端口未映射到宿主机。
+`.env` 中需要填写 DeepSeek 和 SiliconFlow 的 API Key、`WEBUI_ADMIN_EMAIL`、`WEBUI_ADMIN_PASSWORD`、`WEBUI_URL` 和 pgvector 的 `PGVECTOR_PASSWORD`；不要把 `.env` 上传到公开仓库。`WEBUI_URL` 必须与浏览器访问地址的协议、主机和端口一致；`PGVECTOR_PASSWORD` 只会作为 pgvector 容器与 Open WebUI 内部连接密码，pgvector 的 5432 端口未映射到宿主机。
 
 ## 4. 启动与巡检
 
@@ -131,11 +134,11 @@ python setup_knowledge_base.py
 python check_services.py
 ```
 
-Open WebUI 端口按实际使用要求映射为 `0.0.0.0:3000:8080`，可以从宿主机通过虚拟机 IP 访问：`http://192.168.80.154:3000`。首次启动会根据 `.env` 中的 `WEBUI_ADMIN_EMAIL`、`WEBUI_ADMIN_PASSWORD`、`WEBUI_ADMIN_NAME` 自动创建管理员并关闭注册。
+Open WebUI 端口按实际使用要求映射为 `0.0.0.0:3000:8080`，浏览器访问地址为 `http://<VM_IP>:3000`（与 `.env` 中的 `WEBUI_URL` 保持一致）。首次启动会根据 `.env` 中的 `WEBUI_ADMIN_EMAIL`、`WEBUI_ADMIN_PASSWORD`、`WEBUI_ADMIN_NAME` 自动创建管理员并关闭注册。
 
 `main-slim` 镜像自身不带本地向量库，因此本方案新增了独立的 `pgvector` 服务。`docker compose up -d` 会等待 pgvector healthy 后再启动 Open WebUI；`compose.yaml` 通过 `PGVECTOR_DB_URL`、`EMBEDDING_*`、`RERANKING_*` 和 `RAG_TEMPLATE` 配置网页知识库。`setup_knowledge_base.py` 会幂等地创建「运维排障」知识库并上传三篇文档（使用 `.env` 中的管理员账号，可重复执行）。如果数据库里已经保存了旧的 `rag.*` 配置，修改 Compose 环境变量不会覆盖数据库中的持久配置，需要在 Open WebUI 管理设置或数据库配置中同步调整；本次部署已完成配置。
 
-浏览器打开 `http://192.168.80.154:3000`，使用 `.env` 中配置的管理员账号登录。普通对话可直接在模型列表中选择 DeepSeek；使用知识库时，进入「工作空间 → 知识库」可以看到「运维排障（3 个文件）」，新建对话后在输入框的 `+` 菜单中选择该知识库，再提问即可得到带引用来源的回答。原始终端 RAG 演示仍使用下面的命令，不依赖网页端。
+浏览器打开 `http://<VM_IP>:3000`，使用 `.env` 中配置的管理员账号登录。普通对话可直接在模型列表中选择 DeepSeek；使用知识库时，进入「工作空间 → 知识库」可以看到「运维排障（3 个文件）」，新建对话后在输入框的 `+` 菜单中选择该知识库，再提问即可得到带引用来源的回答。终端 RAG 演示仍使用下面的命令，不依赖网页端。
 
 如果需要把端口恢复为仅本机可访问，把 `compose.yaml` 的端口映射改回 `127.0.0.1:3000:8080` 后执行 `docker compose up -d` 即可。
 
@@ -165,28 +168,3 @@ test:2c14dbc 的镜像漏洞数量是多少？     -> 资料不足
 ```
 
 `check_services.py` 也会登录 Open WebUI 并调用检索接口，检查「运维排障」知识库确实能通过 pgvector 命中 `01-acr.md`。
-
-## 6. 与原方案的差异
-
-原始项目二方案使用 Ollama 本地模型 `qwen2.5:3b` 与 `bge-m3`。按本次实际要求，改为 SiliconFlow 的 Qwen3 Embedding/Reranker 和 DeepSeek 对话 API：
-
-- 不需要在虚拟机下载本地大模型，节省了磁盘与 CPU 推理压力；
-- 原始设计的 `check_ollama.py` / `test_ollama.py` 已不适用于本 API 架构，分别由 `check_services.py` 和 `test_rag.py` 取代；
-- 原始设计的 `models` 卷不再需要，保留 `knowledge` 卷，并新增 `pgvector` 卷；
-- 原方案的网页端只承担普通对话；本次参考 Dify 的知识库流程，为 Open WebUI 增加了 Knowledge、pgvector 向量索引、外部 Qwen3 嵌入/重排和带引用的网页 RAG；
-- 仍使用 LangChain 的 `langchain-openai` 集成，终端 RAG 保留了关键词检索、原文摘录和引文校验，并增加 Qwen3 重排阶段。
-
-实际测试与阈值选择见 `ACCEPTANCE.md`。
-
-## 7. 注意事项
-
-- 文档中的来源链接不参与向量、关键词或重排计算。
-- 0.45 是本次六题测试集上的初始阈值，不代表对所有运维问题的通用最优值；对当前三篇文档的适用性需人工抽查。
-- 原文匹配只能说明引文存在，不能保证语义一定切题；“同一镜像层数”和“镜像漏洞数量”必须先由模型识别没有依据，再由引文校验兜底。
-- 不要将密码、API Key、kubeconfig 或其他未脱敏资料放入知识文档。
-- 公网 API 会把问题和候选文档发送到 DeepSeek / SiliconFlow；生产使用前应评估数据合规要求。
-- 网页知识库的 `dimensions=2048` 是为了适配 pgvector 的 `halfvec` HNSW 索引上限；终端 RAG 仍用默认 4096 维。两者使用同一嵌入模型，但向量维度和检索实现不同，不应把两边的分数直接横向比较。
-- Open WebUI 首次启动时会把 `webui.url` 写入数据库（持久化配置）。如果之后把访问地址从 `127.0.0.1:3000` 改成虚拟机 IP，需要同时把数据库中的 `webui.url` 改为实际访问地址；否则浏览器登录时可能报 `Invalid request origin.`（命令行 API 不带浏览器 Origin，因此不一定复现）。
-- 当前虚拟机 firewalld 未启用；如果以后启用防火墙，需要放行 `3000/tcp`。
-- 不要直接停止正在运行的 firewalld 而不处理 Docker：CentOS 7 默认的 firewalld 退出时会清空 iptables 链，导致容器无法解析 DNS 和访问外网，Open WebUI 模型列表会变为空。本机已将 `/etc/firewalld/firewalld.conf` 的 `CleanupOnExit` 设为 `no`；如果模型列表再次为空，先查看 `docker compose logs --tail 50 open-webui` 是否有 `Temporary failure in name resolution`，必要时执行 `systemctl restart docker` 重建 Docker NAT 链。
-- 如果 `docker compose up` 报 `iptables: No chain/target/match by that name`，说明 Docker 的 NAT 链缺失；执行 `systemctl restart docker` 重建后重试。本次直连端口时遇到过该问题，重启后恢复。

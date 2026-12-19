@@ -7,14 +7,14 @@
 
 | 项目 | 实际值 |
 |---|---|
-| 虚拟机 | 192.168.80.154，主机名 localhost.localdomain |
+| 虚拟机 | `<VM_IP>`，主机名 localhost.localdomain |
 | 系统 | CentOS Linux 7.9.2009，内核 3.10.0-1160.el7.x86_64 |
 | CPU / 内存 | 2 vCPU；7.6 GiB 可见内存，配 2 GiB swap |
 | 磁盘 | 新增 30 GB 虚拟磁盘后将根分区从 17 GB 扩到 47 GB；验收时可用约 35 GB |
 | Docker | Docker Engine 26.1.4，Docker Compose v2.27.1 |
 | Python | 3.12.16，`.venv` 虚拟环境；系统原有 Python 3.6 过旧未用于本项目 |
 | 既有服务 | 原 Dify 平台容器和 6.58 GB 镜像保留并继续运行 |
-| 本项目容器 | `rag-lab-open-webui-1`，镜像标签 `ghcr.io/open-webui/open-webui:main-slim`；`rag-lab-pgvector-1`，镜像标签 `pgvector/pgvector:pg16`；宿主机直连地址 `http://192.168.80.154:3000` |
+| 本项目容器 | `rag-lab-open-webui-1`，镜像标签 `ghcr.io/open-webui/open-webui:main-slim`；`rag-lab-pgvector-1`，镜像标签 `pgvector/pgvector:pg16`；宿主机直连地址 `http://<VM_IP>:3000` |
 | Open WebUI | v0.14.3，Commit `8f8ff29b4c6e869049ccc915b2d73ab5ff3f03d4`，健康状态 healthy |
 | Open WebUI 镜像 | ID `51bf9c279743`；压缩后约 0.25 GiB，本机镜像解压大小 781 MB |
 | Open WebUI 镜像来源 | 直连 GHCR 过慢，从南京大学 GHCR 镜像源拉取后重打官方 tag；索引摘要与官方一致：`sha256:2fd7822caace87f6280511ac393ad943eef17abfdf6951b86b39f75c91fdf0c2` |
@@ -121,8 +121,8 @@ Open WebUI、网页知识库、DeepSeek、Qwen3 Embedding、Qwen3 Rerank 均通�
 
 ## 6. Open WebUI 验证
 
-- 按用户要求将端口映射为 `0.0.0.0:3000:8080`，从 Windows 宿主机直接访问 `http://192.168.80.154:3000` 验证通过。
-- 排查并修复浏览器登录的 `Invalid request origin.`：Open WebUI 数据库持久化的 `webui.url` 仍为 `http://127.0.0.1:3000`，将其改为 `http://192.168.80.154:3000` 并重启后，带该 Origin 的登录请求返回 HTTP 200。
+- 按用户要求将端口映射为 `0.0.0.0:3000:8080`，从 Windows 宿主机直接访问 `http://<VM_IP>:3000` 验证通过。
+- 排查并修复浏览器登录的 `Invalid request origin.`：Open WebUI 数据库持久化的 `webui.url` 仍为 `http://127.0.0.1:3000`，将其改为 `http://<VM_IP>:3000` 并重启后，带该 Origin 的登录请求返回 HTTP 200。
 - 启用直连端口时发现 Docker 的 iptables `DOCKER` 链缺失，导致端口 NAT 规则无法写入；执行 `systemctl restart docker` 重建链后，Open WebUI 和 Dify 容器均自动恢复，直连访问重新验证通过。
 - `/health` 返回 `{"status":true}`；从宿主机访问 `/` 和 `/health` 均返回 HTTP 200，首页标题为 `Open WebUI`。
 - 该地址属于虚拟机 NAT 网段，管理界面只应在可信实验网络中使用；如需恢复仅本机访问，可将端口映射改回 `127.0.0.1:3000:8080`。
