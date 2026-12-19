@@ -10,8 +10,8 @@
 > **操作位置：全部在虚拟机内部完成**<br>
 > 本教程的命令都在虚拟机终端执行，浏览器也在虚拟机内部打开 `http://<VM_IP>:3000`。
 
-> **关于 Ollama 的说明**<br>
-> 仓库 About 简介沿用了立项方案中的“基于 Docker、LangChain 与 Ollama 的运维故障问答系统”表述。当前仓库实际运行的是 API 模型版：嵌入、重排由 SiliconFlow 的 Qwen3 模型完成，对话由 DeepSeek 完成。`compose.yaml` 中没有 Ollama 服务，且设置了 `ENABLE_OLLAMA_API: "false"`。按本教程复现**不需要安装 Ollama、BGE-M3 或 GPU**。如果你需要的是本地 Ollama 版本，需要另外修改模型接入代码，不能直接照搬本教程。
+> **关于模型与 Ollama 的说明**<br>
+> 仓库 About 简介写的是“基于 Docker、LangChain 与 Ollama，采用 Qwen3-Embedding-8B 嵌入、Qwen3-Reranker-8B 重排和 DeepSeek 对话的运维故障问答系统”。当前仓库实际运行的是 API 模型版：嵌入、重排由 SiliconFlow 的 Qwen3 模型完成，对话由 DeepSeek 完成。`compose.yaml` 中没有 Ollama 服务，且设置了 `ENABLE_OLLAMA_API: "false"`。按本教程复现**不需要安装 Ollama、BGE-M3 或 GPU**。如果你需要的是本地 Ollama 版本，需要另外修改模型接入代码，不能直接照搬本教程。
 
 ## 0. 你会得到什么
 
