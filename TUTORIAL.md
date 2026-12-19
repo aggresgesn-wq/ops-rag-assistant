@@ -8,7 +8,7 @@
 这份教程按仓库当前代码逐步执行。完成后你会得到一套本地运维故障问答系统：终端 RAG、Open WebUI 网页端、网页知识库、六题验收脚本和可重复执行的巡检脚本。
 
 > **操作位置：全部在虚拟机内部完成**<br>
-> 本教程的命令都在虚拟机终端执行，浏览器也在虚拟机内部打开 `http://127.0.0.1:3000`。
+> 本教程的命令都在虚拟机终端执行，浏览器也在虚拟机内部打开 `http://<VM_IP>:3000`。
 
 > **关于 Ollama 的说明**<br>
 > 仓库 About 简介沿用了立项方案中的“基于 Docker、LangChain 与 Ollama 的运维故障问答系统”表述。当前仓库实际运行的是 API 模型版：嵌入、重排由 SiliconFlow 的 Qwen3 模型完成，对话由 DeepSeek 完成。`compose.yaml` 中没有 Ollama 服务，且设置了 `ENABLE_OLLAMA_API: "false"`。按本教程复现**不需要安装 Ollama、BGE-M3 或 GPU**。如果你需要的是本地 Ollama 版本，需要另外修改模型接入代码，不能直接照搬本教程。
@@ -43,7 +43,7 @@
 - Linux x86_64 虚拟机，2 vCPU、4 GB 内存、20 GB 磁盘可用空间。
 - 本次实测为 2 vCPU、7.6 GiB 内存、约 40 GB 数据盘容量。
 - 可以访问 `api.deepseek.com` 和 `api.siliconflow.cn`。
-- 虚拟机内有桌面环境和浏览器，用本机 `http://127.0.0.1:3000` 访问 Open WebUI。
+- 虚拟机内有桌面环境和浏览器，在虚拟机内访问 `http://<VM_IP>:3000`。
 - 不需要 GPU；所有模型推理均由 API 完成。
 
 完整的最低配置与实测环境对照表见文末。
@@ -169,7 +169,7 @@ RERANK_THRESHOLD=0.45
 PGVECTOR_PASSWORD=你的随机十六进制密码
 
 # 在虚拟机内部访问 Open WebUI 的地址
-WEBUI_URL=http://127.0.0.1:3000
+WEBUI_URL=http://<VM_IP>:3000
 
 # 首次启动创建的 Open WebUI 管理员
 WEBUI_ADMIN_EMAIL=admin@example.com
@@ -179,35 +179,28 @@ WEBUI_ADMIN_NAME=Admin
 
 几个容易踩坑的点：
 
-- `WEBUI_URL` 必须和虚拟机内浏览器地址栏的**协议、主机、端口**完全一致。本教程统一使用 `http://127.0.0.1:3000`。
+- `WEBUI_URL` 必须和虚拟机内浏览器地址栏的**协议、主机、端口**完全一致。本教程统一使用 `http://<VM_IP>:3000`。
 - `WEBUI_ADMIN_EMAIL` 建议使用合法邮箱格式，`WEBUI_ADMIN_PASSWORD` 使用强密码。
 - 管理员账号和 Open WebUI 的 `webui.url` 只在首次启动时创建或初始化；以后只改 `.env` 不会覆盖数据库中已经存在的值。
 - `.env` 已被 `.gitignore` 忽略，永远不要提交或打包它。
 
-### 3.3 访问方式：全程在虚拟机内部
+### 3.3 访问方式：在虚拟机内使用虚拟机 IP
 
-本教程的访问方式固定为虚拟机本机访问。所有命令在虚拟机终端执行，浏览器也在虚拟机内打开：
+所有命令在虚拟机终端执行，浏览器也在虚拟机内部打开；Web 地址使用虚拟机的实际 IP。把命令中的 `<VM_IP>` 换成这台虚拟机的 IPv4 地址：
 
 ```text
-http://127.0.0.1:3000
+http://<VM_IP>:3000
 ```
 
 `.env` 中对应配置为：
 
 ```dotenv
-WEBUI_URL=http://127.0.0.1:3000
+WEBUI_URL=http://<VM_IP>:3000
 ```
 
-项目 `compose.yaml` 默认把容器 3000 端口映射到 `0.0.0.0:3000`。在本机继续使用 `http://127.0.0.1:3000` 没有问题；如果你希望这个服务只监听虚拟机本机，可以把 `ports` 改成：
+`WEBUI_URL` 必须和虚拟机内浏览器地址栏的**协议、主机、端口**完全一致。
 
-```yaml
-ports:
-  - "127.0.0.1:3000:8080"
-```
-
-然后重新执行 `docker compose up -d`。这不会影响本教程的全部本机访问步骤。
-
-> 如果这台虚拟机的数据卷之前已经用别的地址初始化过，数据库里的 `webui.url` 不会因为修改 `.env` 而自动更新，切到 `127.0.0.1` 后登录可能报 `Invalid request origin.`。此时需要同步数据库，再重建 Open WebUI。全新安装的数据卷可以跳过下面这段。
+> 如果这台虚拟机的数据卷之前已经用另一个地址初始化过，数据库里的 `webui.url` 不会因为修改 `.env` 而自动更新，改用新的虚拟机 IP 后登录可能报 `Invalid request origin.`。此时需要同步数据库，再重建 Open WebUI。全新安装的数据卷可以跳过下面这段。
 
 ```bash
 docker compose exec -T open-webui python - <<'PY'
@@ -217,7 +210,7 @@ import sqlite3
 conn = sqlite3.connect('/app/backend/data/webui.db')
 conn.execute(
     "UPDATE config SET value=? WHERE key='webui.url'",
-    (json.dumps('http://127.0.0.1:3000'),),
+    (json.dumps('http://<VM_IP>:3000'),),
 )
 conn.commit()
 print('updated rows:', conn.total_changes)
@@ -249,7 +242,7 @@ docker compose ps
 检查 Open WebUI 健康状态：
 
 ```bash
-curl -fsS http://127.0.0.1:3000/health
+curl -fsS http://<VM_IP>:3000/health
 docker compose logs --tail 50 open-webui
 ```
 
@@ -393,7 +386,7 @@ python evaluate.py
 
 ## 8. 验证网页端知识库
 
-在虚拟机内部打开浏览器，访问 `http://127.0.0.1:3000`，用 `.env` 中的管理员账号登录。
+在虚拟机内部打开浏览器，访问 `http://<VM_IP>:3000`，用 `.env` 中的管理员账号登录。
 
 1. 左侧进入「工作空间 → 知识库」；
 2. 确认存在「运维排障」，文件数是 4；
@@ -513,11 +506,11 @@ python check_services.py
 |---|---|---|
 | Open WebUI 模型列表为空，日志出现 `Temporary failure in name resolution` | CentOS 7 停止 firewalld 时清空了 Docker NAT/DNS | 把 `/etc/firewalld/firewalld.conf` 的 `CleanupOnExit` 设为 `no`，执行 `systemctl restart docker`，刷新页面 |
 | `iptables: No chain/target/match by that name` | Docker NAT 链缺失 | 执行 `systemctl restart docker`，再执行 `docker compose up -d` |
-| 浏览器登录报 `Invalid request origin.` | 数据库中的 `webui.url` 和浏览器访问地址不一致 | 让 `.env` 的 `WEBUI_URL` 和数据库 `webui.url` 都等于 `http://127.0.0.1:3000`，再重建 Open WebUI；参考 `02-openwebui-access.md` 和第 3.3 节的数据库同步命令 |
+| 浏览器登录报 `Invalid request origin.` | 数据库中的 `webui.url` 和浏览器访问地址不一致 | 让 `.env` 的 `WEBUI_URL` 和数据库 `webui.url` 都等于 `http://<VM_IP>:3000`，再重建 Open WebUI；参考 `02-openwebui-access.md` 和第 3.3 节的数据库同步命令 |
 | 上传文档失败，报 `halfvec column cannot have more than 4000 dimensions` | 嵌入维度与 pgvector 索引限制不匹配 | 保持 `compose.yaml` 中 `PGVECTOR_INITIALIZE_MAX_VECTOR_LENGTH=2048` 和 `dimensions` 前缀配置；参考 `03-pgvector-embedding.md` |
 | `check_services.py` 报管理员登录失败 | `.env` 中的管理员账号和数据库中的管理员不一致 | 确认管理员是首次启动时创建的；必要时用 Open WebUI 登录页面验证账号密码 |
 | 知识库页面看不到新文档 | 上传失败或尚未刷新 | 查看文件状态；重新执行 `python setup_knowledge_base.py --prune`，查看脚本输出中的 `failed` 或错误 |
-| 虚拟机内浏览器无法访问 `http://127.0.0.1:3000` | 容器未启动、端口映射异常，或不在虚拟机内访问 | 在虚拟机终端执行 `docker compose ps`，确认 Open WebUI 为 healthy 且端口映射存在；确认浏览器地址是 `http://127.0.0.1:3000` |
+| 虚拟机内浏览器无法访问 `http://<VM_IP>:3000` | 容器未启动、端口映射异常，或不在虚拟机内访问 | 在虚拟机终端执行 `docker compose ps`，确认 Open WebUI 为 healthy 且端口映射存在；确认浏览器地址是 `http://<VM_IP>:3000` |
 | `docker compose` 提示命令不存在 | 只安装了 Docker 引擎，没有 Compose 插件 | 安装 `docker-compose-plugin`，或按 Docker 官方方式重新安装 Compose v2 |
 | 终端查询结果总是“资料不足” | API Key 无效、余额不足、检索分数低于阈值或文档已修改 | 先运行 `python check_services.py`，再运行 `python test_rag.py`；查看单题输出中的候选文档和 rerank 分数 |
 
@@ -531,7 +524,7 @@ python check_services.py
 ## 12. 安全与费用提醒
 
 - `.env` 不要提交到 Git，不要打包给他人；API Key 只放在本机或服务器。
-- 本教程固定使用虚拟机内的 `http://127.0.0.1:3000`，无需额外开放端口；如需进一步限制，只按第 3.3 节把 Compose 端口绑定改为 `127.0.0.1:3000:8080`。
+- 本教程固定使用虚拟机内的 `http://<VM_IP>:3000`，无需向虚拟机外部开放端口。
 - 知识文档中不要写入密码、API Key、kubeconfig、真实内网 IP 或其他敏感信息。
 - 本项目会调用 DeepSeek 和 SiliconFlow 的付费 API；第一次运行前确认账号余额、免费额度和速率限制。
 - 生产环境需要考虑数据合规、API 成本、备份、登录审计和反向代理。
@@ -540,7 +533,7 @@ python check_services.py
 ## 13. 复现完成检查清单
 
 - [ ] `docker compose ps` 显示 Open WebUI 和 pgvector 都是 healthy。
-- [ ] `curl http://127.0.0.1:3000/health` 返回 `{"status":true}`。
+- [ ] `curl http://<VM_IP>:3000/health` 返回 `{"status":true}`。
 - [ ] `python setup_knowledge_base.py --prune` 显示知识库文件数为 4。
 - [ ] `python check_services.py` 返回 0，并输出“Open WebUI、网页知识库、DeepSeek、Qwen3 Embedding、Qwen3 Rerank 均通过”。
 - [ ] `python test_rag.py` 输出 `4 lexical + 2 citation + 4 interface checks passed`。
@@ -584,7 +577,7 @@ python check_services.py
 | 桌面和浏览器 | 虚拟机内有桌面环境和 Chrome/Edge/Firefox；纯命令行只能完成终端和脚本部分 |
 | Docker | Docker Engine 24+、Docker Compose v2 |
 | Python | 3.12 |
-| 网络 | 能访问 `api.deepseek.com` 和 `api.siliconflow.cn`；本机使用 `http://127.0.0.1:3000` |
+| 网络 | 能访问 `api.deepseek.com` 和 `api.siliconflow.cn`；虚拟机内使用 `http://<VM_IP>:3000` |
 | API | DeepSeek 与 SiliconFlow 的 API Key |
 | 其他 | 不需要 Ollama、本地大模型、Dify 或 Kubernetes |
 
