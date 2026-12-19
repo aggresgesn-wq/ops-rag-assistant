@@ -71,6 +71,7 @@ rag-lab/
 ├── TUTORIAL.md            # 部署和复现方法（已在本机执行）
 ├── ACCEPTANCE.md          # 本次实际验收记录
 ├── docs/results/          # 本次真实运行日志、服务巡检与九题评估 CSV
+├── docs/screenshots/      # 2026-12-19 当前版本运行截图
 └── docs/archive/          # 旧 API 版文档、依赖锁和历史测试结果
 ```
 
@@ -137,6 +138,22 @@ Q5: 改用 Docker V2 manifest 重新推送后，测试镜像 test:2c14dbc 显示
 Q8: 资料不足
 Q9: 资料不足
 ```
+
+### 实际运行截图
+
+以下截图来自 2026-12-19 在虚拟机上实际登录 Open WebUI 的操作，当前默认模型为 `ops-rag`：
+
+![ops-rag 回答 test:2c14dbc 层数并附 05-acr.md](docs/screenshots/2026-12-19-opsrag-answer.png)
+
+*图 1：`ops-rag` 返回「共 13 层」并附 `[05-acr.md]`。*
+
+![ops-rag 对无依据问题返回资料不足](docs/screenshots/2026-12-19-opsrag-refusal.png)
+
+*图 2：知识库没有依据时返回「资料不足」。*
+
+![Open WebUI 模型列表包含 ops-rag 和 deepseek-r1:1.5b](docs/screenshots/2026-12-19-opsrag-models.png)
+
+*图 3：模型列表同时显示 `ops-rag` 和 Ollama 本地模型 `deepseek-r1:1.5b`；活动栏显示两条 `ops-rag` 实际回复记录。*
 
 **运行状态**：4 个常驻容器均 `healthy`，Ollama 中存在 `deepseek-r1:1.5b`（1.1 GB），见 [runtime-20261219.txt](docs/results/runtime-20261219.txt)。
 

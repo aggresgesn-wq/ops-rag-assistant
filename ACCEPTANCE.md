@@ -45,6 +45,7 @@ Open WebUI 发布到 VM 的 `0.0.0.0:3000`，Ollama 发布到 `0.0.0.0:11434`，
 - `check_services.py`：Open WebUI 网页知识库检索、DeepSeek API、Ollama 本地聊天、`ops-rag` 真实问答、Qwen3 Embedding、Qwen3 Rerank 全部通过。
 - 强制重建：执行 `docker compose up -d --force-recreate` 后，Open WebUI、pgvector、Ollama、rag-api 重新创建；`ollama list` 仍显示 `deepseek-r1:1.5b`；知识库仍为 8 个文件；重建后 `check_services.py` 再次通过。
 - 直连访问：宿主机访问 `http://<VM_IP>:3000/` 返回 HTTP 200；带浏览器 Origin 的登录请求返回 200；`http://<VM_IP>:11434/api/tags` 返回 200。
+- 界面截图：当前版本的实际问答、拒答和模型列表截图见 [docs/screenshots/README.md](docs/screenshots/README.md)。截图中登录后的 `ops-rag` 问答已产生新的真实对话记录。
 - 检索语义：Q1“Open WebUI 模型列表为空，日志提示域名解析失败，应该怎样处理？”最终返回“处理方式是：把 `/etc/firewalld/firewalld.conf` 的 `CleanupOnExit` 设为 `no`，再执行 `systemctl restart docker` 重建 Docker NAT 链，最后刷新 Open WebUI 的模型列表。”并附 `[01-docker-network.md]`。
 
 ## 5. 环境注意事项
