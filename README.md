@@ -4,6 +4,8 @@
 > A verifiable DevOps troubleshooting RAG assistant powered by Qwen3 Embedding/Reranker and DeepSeek.
 >
 > 状态：已在目标虚拟机完成部署并通过六题验收；终端 RAG 与 Open WebUI 网页知识库均已实测，完整记录见 [ACCEPTANCE.md](ACCEPTANCE.md)。
+>
+> 保姆级复现教程：[TUTORIAL.md](TUTORIAL.md)
 
 ## 模型与用途
 
@@ -92,6 +94,7 @@ Qwen3-Embedding-8B 默认输出 4096 维，但 pgvector 的 HNSW 索引对 `half
 | `requirements.txt` / `requirements.lock` | 直接依赖与锁定依赖 |
 | `results-20261219-145349.csv` | 六题验收原始记录（含人工判定） |
 | `ACCEPTANCE.md` | 部署、资源、重建与限制说明 |
+| `TUTORIAL.md` | 从零部署、网页知识库、验收与排障的保姆级教程 |
 
 ## 3. 环境准备
 
