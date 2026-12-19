@@ -1,11 +1,15 @@
 from rag import DOCS, guard, lexical, normalize_content, parse_rerank_response
 
-# Four keyword-retrieval checks for the self-prepared operations documents.
+# Eight keyword-retrieval checks for operations documents.
 for q, expected in [
     ("Open WebUI 模型列表为空", "01"),
     ("Invalid request origin", "02"),
     ("halfvec HNSW 超过 4000 维", "03"),
     ("强制重建 命名卷", "04"),
+    ("test:2c14dbc 有多少层", "05"),
+    ("Pod 拉取私有镜像未授权", "06"),
+    ("Jenkins 构建 #53 成功能证明应用已更新吗", "07"),
+    ("Ollama 模型未下载如何检查", "08"),
 ]:
     key = max(DOCS, key=lambda name: lexical(q, DOCS[name]))
     print(q, key)
@@ -30,4 +34,4 @@ assert parse_rerank_response(
 assert normalize_content("  资料不足。 ") == "资料不足。"
 assert normalize_content([{"text": "重启 Docker"}, {"text": "。"}]) == "重启 Docker。"
 
-print("4 lexical + 2 citation + 4 interface checks passed")
+print("8 lexical + 2 citation + 4 interface checks passed")

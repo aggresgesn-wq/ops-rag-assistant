@@ -6,3 +6,5 @@ pull.log
 pull.pid
 template.csv
 results-*.csv
+reports/
+compose.override.yaml

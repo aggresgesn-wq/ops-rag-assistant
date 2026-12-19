@@ -1,4 +1,4 @@
-"""Check Open WebUI, web knowledge retrieval, DeepSeek chat, Qwen3 embedding and Qwen3 rerank."""
+"""Check Open WebUI, DeepSeek API, Ollama local chat, web knowledge retrieval, Qwen3 embedding and Qwen3 rerank."""
 from __future__ import annotations
 
 import os
@@ -19,19 +19,19 @@ def env(name: str, default: str | None = None) -> str:
 
 
 def check():
-    ds_base = env("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
     sf_base = env("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1").rstrip("/")
-    ds_headers = {
-        "Authorization": "Bearer " + env("DEEPSEEK_API_KEY"),
-        "Content-Type": "application/json",
-    }
     sf_headers = {
         "Authorization": "Bearer " + env("SILICONFLOW_API_KEY"),
         "Content-Type": "application/json",
     }
+    ds_base = env("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
+    ds_headers = {
+        "Authorization": "Bearer " + env("DEEPSEEK_API_KEY"),
+        "Content-Type": "application/json",
+    }
 
     try:
-        web_base = env("OPENWEBUI_URL", "http://127.0.0.1:3000").rstrip("/")
+        web_base = env("OPENWEBUI_URL", "http://localhost:3000").rstrip("/")
         response = requests.get(web_base + "/health", timeout=10)
         if response.status_code != 200:
             return 2, "Open WebUI 健康检查失败：" + str(response.status_code)
@@ -89,15 +89,46 @@ def check():
             timeout=90,
         )
         if response.status_code != 200:
-            return 2, "DeepSeek 请求失败：" + str(response.status_code) + " " + response.text[:200]
+            return 2, "DeepSeek API 请求失败：" + str(response.status_code) + " " + response.text[:200]
         payload = response.json()
         try:
-            answer = payload["choices"][0]["message"]["content"].strip()
+            ds_answer = payload["choices"][0]["message"]["content"].strip()
         except (KeyError, IndexError, TypeError):
-            return 3, "DeepSeek 响应结构异常"
+            return 3, "DeepSeek API 响应结构异常"
+        if not ds_answer:
+            return 3, "DeepSeek API 返回空内容"
+        print("DeepSeek API 对话通过：" + str(payload.get("model", "")) + " -> " + ds_answer[:30])
+
+        ollama = env("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+        model = env("OLLAMA_MODEL", "deepseek-r1:1.5b")
+        response = requests.get(ollama + "/api/tags", timeout=15)
+        response.raise_for_status()
+        if model not in {item.get("name") for item in response.json().get("models", [])}:
+            return 2, "Ollama 模型未下载：" + model
+        response = requests.post(ollama + "/api/chat", json={
+            "model": model, "messages": [{"role": "user", "content": "只回答 OK"}],
+            "stream": False, "options": {"temperature": 0, "num_predict": 1024},
+        }, timeout=300)
+        response.raise_for_status()
+        answer = response.json().get("message", {}).get("content", "").strip()
         if not answer:
-            return 3, "DeepSeek 返回空内容"
-        print("DeepSeek 对话通过：" + str(payload.get("model", "")) + " -> " + answer[:30])
+            return 3, "Ollama DeepSeek-R1 返回空内容"
+        print("Ollama DeepSeek-R1 本地生成通过：" + model)
+
+        # Verify the same LangChain graph actually serves Open WebUI's ops-rag model.
+        response = requests.get(web_base + "/api/models", headers=knowledge_headers, timeout=30)
+        response.raise_for_status()
+        if not any(item.get("id") == "ops-rag" for item in response.json().get("data", [])):
+            return 2, "Open WebUI 未发现 ops-rag 模型；检查内部 rag-api 连接"
+        print("Open WebUI 已发现 LangChain ops-rag 模型")
+        response = requests.post(web_base + "/api/chat/completions", headers=knowledge_headers,
+            json={"model": "ops-rag", "messages": [{"role": "user", "content": "test:2c14dbc 有多少层？"}], "stream": False}, timeout=360)
+        response.raise_for_status()
+        grounded = response.json()["choices"][0]["message"]["content"]
+        if "13" not in grounded or "[05-acr.md]" not in grounded:
+            return 3, "LangChain 网页端真实问答未通过来源与事实检查"
+        print("Open WebUI → rag-api → LCEL → DeepSeek API 实际问答通过")
+
 
         response = requests.post(
             sf_base + "/embeddings",
@@ -148,7 +179,7 @@ def check():
         return 2, "网络请求失败：" + str(exc)
     except (KeyError, ValueError, RuntimeError) as exc:
         return 3, "检查失败：" + str(exc)
-    return 0, "Open WebUI、网页知识库、DeepSeek、Qwen3 Embedding、Qwen3 Rerank 均通过"
+    return 0, "Open WebUI、DeepSeek API、Ollama 本地聊天、网页知识库、Qwen3 Embedding、Qwen3 Rerank 均通过"
 
 
 if __name__ == "__main__":

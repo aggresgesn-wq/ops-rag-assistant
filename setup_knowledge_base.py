@@ -22,7 +22,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).with_name(".env"))
 
 KB_NAME = "运维排障"
-KB_DESCRIPTION = "本项目实际部署与排障记录：Docker 网络、Open WebUI 访问、pgvector 索引与持久化"
+KB_DESCRIPTION = "运维排障资料：Docker、Open WebUI、pgvector、Jenkins、ACR、Ollama"
 
 
 def env(name: str, default: str | None = None) -> str:
@@ -33,7 +33,7 @@ def env(name: str, default: str | None = None) -> str:
 
 
 def main() -> None:
-    base = env("OPENWEBUI_URL", "http://127.0.0.1:3000").rstrip("/")
+    base = env("OPENWEBUI_URL", "http://localhost:3000").rstrip("/")
     local_files = sorted(Path(__file__).parent.glob("0*.md"))
     local_names = {path.name for path in local_files}
     session = requests.Session()

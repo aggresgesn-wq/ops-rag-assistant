@@ -6,7 +6,7 @@
 
 ## 原因
 
-Open WebUI 会校验浏览器请求的 Origin 与持久化配置 `webui.url` 是否一致。如果数据库中的 `webui.url` 仍是 `http://127.0.0.1:3000`，而浏览器通过 `http://<VM_IP>:3000` 访问，登录请求就会被拒绝。`webui.url` 属于持久化配置，单独修改 Compose 环境变量不会覆盖数据库中已有的值。
+Open WebUI 会校验浏览器请求的 Origin 与持久化配置 `webui.url` 是否一致。如果数据库中的 `webui.url` 仍是本机回环地址，而浏览器通过 `http://<VM_IP>:3000` 访问，登录请求就会被拒绝。`webui.url` 属于持久化配置，单独修改 Compose 环境变量不会覆盖数据库中已有的值。
 
 ## 处理方法
 
@@ -19,13 +19,13 @@ Open WebUI 会校验浏览器请求的 Origin 与持久化配置 `webui.url` 是
 3. 执行 `docker compose up -d --force-recreate open-webui`，让 Open WebUI 重新加载配置。
 4. 用浏览器登录验证；带正确 Origin 的登录请求应返回成功，而不是 `Invalid request origin.`。
 
-示例地址中必须包含协议、主机和端口，不能把 `127.0.0.1` 与虚拟机访问地址混用。
+示例地址中必须包含协议、主机和端口，不能把回环地址与虚拟机访问地址混用。
 
 ## 验证
 
 - 浏览器从实际访问地址登录，账号密码校验成功。
 - 使用实际地址作为 Origin 调用登录接口返回 HTTP 200。
-- 切换回 `127.0.0.1` 或另一个端口时，应同步修改 `WEBUI_URL` 和 `webui.url`，否则该报错会再次出现。
+- 切换回回环地址或另一个端口时，应同步修改 `WEBUI_URL` 和 `webui.url`，否则该报错会再次出现。
 
 ## 与命令行 RAG 的关系
 
