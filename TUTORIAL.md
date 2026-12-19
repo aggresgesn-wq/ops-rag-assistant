@@ -37,11 +37,13 @@
 
 最低建议：
 
-- Linux 虚拟机，2 vCPU、4 GB 内存、20 GB 磁盘可用空间。
-- 本次实测为 2 vCPU、8 GB 内存、约 40 GB 数据盘容量。
+- Linux x86_64 虚拟机，2 vCPU、4 GB 内存、20 GB 磁盘可用空间。
+- 本次实测为 2 vCPU、7.6 GiB 内存、约 40 GB 数据盘容量。
 - 可以访问 `api.deepseek.com` 和 `api.siliconflow.cn`。
 - 对外提供一个浏览器访问端口 3000。
 - 不需要 GPU；所有模型推理均由 API 完成。
+
+完整的最低配置与实测环境对照表见文末。
 
 下面以 **Ubuntu 24.04 LTS** 为例。如果使用现有的 CentOS 7.9 测试虚拟机，Docker 和 Python 通常已经安装，可以跳过安装步骤，直接执行第 2 步；CentOS 7 已停止维护，不建议作为新环境。
 
@@ -539,3 +541,34 @@ python check_services.py
 - 本教程验证时 pgvector 使用 `pgvector/pgvector:pg16`，PostgreSQL 16，`vector` 扩展 1.0.0。
 - `main-slim` 和 `pg16` 都是会随上游更新的 tag；如果需要长期锁定完全一致的镜像，可以在 `compose.yaml` 中改用具体版本或 digest。
 - 当前项目中网页知识库有 4 个文档、37 个分段；更换 Open WebUI 版本后分段数量可能变化，以实际操作结果为准。
+
+## 附：虚拟机类型与最低配置
+
+### 本项目实测环境
+
+| 项目 | 实测值 |
+|---|---|
+| 虚拟机/操作系统 | Linux x86_64 虚拟机，CentOS Linux 7.9.2009 |
+| CPU / 内存 | 2 vCPU / 7.6 GiB（另配 2 GiB swap） |
+| 磁盘 | 根分区 47 GB，验收时可用约 35 GB |
+| GPU | 无 |
+| Docker | Docker Engine 26.1.4 / Docker Compose v2.27.1 |
+| Python | 3.12.16 |
+| 浏览器 | Chrome / Edge |
+
+### 最低运行要求
+
+| 项目 | 最低要求 |
+|---|---|
+| 虚拟机 | Linux x86_64；推荐 Ubuntu 22.04/24.04，CentOS 7.9 已验证 |
+| CPU | 2 vCPU |
+| 内存 | 4 GB RAM（建议 8 GB） |
+| 磁盘 | 20 GB 可用空间（建议 40 GB） |
+| GPU | 不需要 |
+| Docker | Docker Engine 24+、Docker Compose v2 |
+| Python | 3.12 |
+| 网络 | 能访问 `api.deepseek.com` 和 `api.siliconflow.cn`；对外提供 3000/tcp（或使用 SSH 隧道） |
+| API | DeepSeek 与 SiliconFlow 的 API Key |
+| 其他 | 不需要 Ollama、本地大模型、Dify 或 Kubernetes |
+
+实测时这台 7.6 GiB 内存的虚拟机还同时运行了 Dify；本项目自身 Open WebUI 常驻约 237 MiB、pgvector 约 25 MiB，因此单独复现时 4 GB 内存的 Linux 虚拟机即可满足要求。无需 GPU，模型推理全部通过 API 完成。

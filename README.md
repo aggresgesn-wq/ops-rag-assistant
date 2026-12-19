@@ -171,3 +171,34 @@ Open WebUI 模型列表为空，日志提示域名解析失败，应该怎样处
 ```
 
 `check_services.py` 也会登录 Open WebUI 并调用检索接口，检查「运维排障」知识库确实能通过 pgvector 命中 `01-docker-network.md`。
+
+## 运行环境与最低要求
+
+**项目实测环境**
+
+| 项目 | 实测值 |
+|---|---|
+| 虚拟机/操作系统 | Linux x86_64 虚拟机，CentOS Linux 7.9.2009 |
+| CPU / 内存 | 2 vCPU / 7.6 GiB（另配 2 GiB swap） |
+| 磁盘 | 根分区 47 GB，验收时可用约 35 GB |
+| GPU | 无 |
+| Docker | Docker Engine 26.1.4 / Docker Compose v2.27.1 |
+| Python | 3.12.16 |
+| 浏览器 | Chrome / Edge |
+
+**最低运行要求**
+
+| 项目 | 最低要求 |
+|---|---|
+| 虚拟机 | Linux x86_64；推荐 Ubuntu 22.04/24.04，CentOS 7.9 已验证 |
+| CPU | 2 vCPU |
+| 内存 | 4 GB RAM（建议 8 GB） |
+| 磁盘 | 20 GB 可用空间（建议 40 GB） |
+| GPU | 不需要 |
+| Docker | Docker Engine 24+、Docker Compose v2 |
+| Python | 3.12 |
+| 网络 | 能访问 `api.deepseek.com` 和 `api.siliconflow.cn`；对外提供 3000/tcp（或使用 SSH 隧道） |
+| API | DeepSeek 与 SiliconFlow 的 API Key |
+| 其他 | 不需要 Ollama、本地大模型、Dify 或 Kubernetes |
+
+实测时这台 7.6 GiB 内存的虚拟机还同时运行了 Dify；本项目自身 Open WebUI 常驻约 237 MiB、pgvector 约 25 MiB，因此单独复现时 4 GB 内存的 Linux 虚拟机即可满足要求。无需 GPU，模型推理全部通过 API 完成。
