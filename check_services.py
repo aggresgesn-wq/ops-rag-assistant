@@ -61,7 +61,7 @@ def check():
             headers=knowledge_headers,
             json={
                 "collection_names": [knowledge_base["id"]],
-                "query": "test:2c14dbc 有多少层？",
+                "query": "Open WebUI 模型列表为空，日志提示域名解析失败，应该怎样处理？",
                 "k": 1,
             },
             timeout=120,
@@ -73,7 +73,7 @@ def check():
             top_name = metadata.get("name") or metadata.get("source")
         except (KeyError, IndexError, TypeError):
             return 3, "Open WebUI 知识库检索响应结构异常"
-        if top_name != "01-acr.md":
+        if top_name != "01-docker-network.md":
             return 3, "Open WebUI 知识库检索命中错误：" + str(top_name)
         print("Open WebUI 网页知识库检索通过：" + str(top_name))
 

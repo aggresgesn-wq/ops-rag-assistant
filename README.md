@@ -13,7 +13,7 @@
 | `Qwen/Qwen3-Reranker-8B` | 对召回候选重新评分、重排 |
 | DeepSeek（终端 `deepseek-chat`，网页 `deepseek-flash`） | 终端问答摘录和 Open WebUI 网页对话 |
 
-- **知识文档**：保留项目一的三篇脱敏 Markdown 文档，终端 RAG 与网页知识库共用
+- **知识文档**：本项目自行准备的 4 篇运维文档，主题为 Docker 网络与 DNS、Open WebUI 访问、pgvector 索引和容器持久化；终端 RAG 与网页知识库共用
 - **网页入口**：Open WebUI，支持普通 DeepSeek 对话与 Knowledge 知识库
 - **网页知识库**：pgvector、Qwen3 Embedding、Qwen3 Reranker 与 DeepSeek 带引用回答
 - **Docker**：Compose 启动 Open WebUI 与 pgvector 容器
@@ -25,15 +25,15 @@
 
 ![Open WebUI 知识库与原文预览](docs/screenshots/kb-file.png)
 
-*运维排障知识库：3 篇 Markdown 文档和原文预览。*
+*运维排障知识库：4 篇 Markdown 文档和原文预览。*
 
 ![Open WebUI 知识库列表](docs/screenshots/kb-list.png)
 
-*知识库列表：运维排障，3 个文件。*
+*知识库列表：运维排障，4 个文件。*
 
 ![Open WebUI RAG 回答与引用](docs/screenshots/rag-chat-sources.png)
 
-*网页 RAG 回答 `test:2c14dbc 共 13 层`，并展示 01-acr.md、02-pull.md、03-jenkins.md 三个引用来源。*
+*网页 RAG 回答 Open WebUI 模型列表为空的排查方法，并展示 01-docker-network.md、02-openwebui-access.md、03-pgvector-embedding.md 三个引用来源。*
 
 ## 1. 数据流
 
@@ -41,11 +41,11 @@
 
 ```text
 用户问题
-  -> Qwen3-Embedding-8B：对问题和三篇本地文档生成 4096 维向量
+  -> Qwen3-Embedding-8B：对问题和四篇本地文档生成 4096 维向量
   -> 余弦相似度 + 关键词覆盖率：召回 Top 2 候选文档
   -> Qwen3-Reranker-8B：对候选文档重新打分，选最高分
   -> 重排最高分 < 阈值：直接回答“资料不足”
-  -> DeepSeek：temperature=0，只逐字摘录原文中的连续句子
+  -> DeepSeek：temperature=0，只逐字摘录原文中的一个连续片段
   -> 引文校验：去掉首尾空白后至少 8 个字符，且必须完整出现在候选文档中
      -> 通过：回答 + [文件名]
      -> 不通过：资料不足
@@ -65,7 +65,7 @@ hybrid = 0.60 * cosine_similarity + 0.40 * keyword_coverage
 
 ```text
 Open WebUI Knowledge「运维排障」
-  -> 上传 01-acr.md、02-pull.md、03-jenkins.md 并分段
+  -> 上传 01-docker-network.md、02-openwebui-access.md、03-pgvector-embedding.md、04-persistence-rebuild.md 并分段
   -> Qwen3-Embedding-8B：通过 dimensions=2048 生成 2048 维向量
   -> pgvector halfvec(2048) + HNSW 索引
   -> 混合检索 + Qwen3-Reranker-8B 外部重排
@@ -85,12 +85,12 @@ Qwen3-Embedding-8B 默认输出 4096 维，但 pgvector 的 HNSW 索引对 `half
 | `test_rag.py` | 4 项关键词检索 + 2 项引文校验 + 4 项接口解析检查 |
 | `check_services.py` | 检查 Open WebUI、网页知识库检索、DeepSeek、Qwen3 Embedding、Qwen3 Rerank |
 | `compose.yaml` | Open WebUI + pgvector 容器编排与 RAG 配置 |
-| `setup_knowledge_base.py` | 幂等地创建网页知识库并上传三篇文档 |
-| `01-acr.md`、`02-pull.md`、`03-jenkins.md` | 三篇脱敏知识文档 |
+| `setup_knowledge_base.py` | 幂等地创建/更新网页知识库并上传文档；`--prune` 移除过期文件 |
+| `01-docker-network.md`、`02-openwebui-access.md`、`03-pgvector-embedding.md`、`04-persistence-rebuild.md` | 四篇自准备运维文档 |
 | `docs/screenshots/` | 本次实际运行的 Open WebUI 知识库与 RAG 截图 |
 | `.env.example` | 环境变量模板，不含真实密钥 |
 | `requirements.txt` / `requirements.lock` | 直接依赖与锁定依赖 |
-| `results-20261219-102229.csv` | 六题验收原始记录（含人工判定） |
+| `results-20261219-145349.csv` | 六题验收原始记录（含人工判定） |
 | `ACCEPTANCE.md` | 部署、资源、重建与限制说明 |
 
 ## 3. 环境准备
@@ -130,15 +130,15 @@ docker compose config -q
 docker compose pull
 docker compose up -d
 docker compose ps
-python setup_knowledge_base.py
+python setup_knowledge_base.py --prune
 python check_services.py
 ```
 
 Open WebUI 端口按实际使用要求映射为 `0.0.0.0:3000:8080`，浏览器访问地址为 `http://<VM_IP>:3000`（与 `.env` 中的 `WEBUI_URL` 保持一致）。首次启动会根据 `.env` 中的 `WEBUI_ADMIN_EMAIL`、`WEBUI_ADMIN_PASSWORD`、`WEBUI_ADMIN_NAME` 自动创建管理员并关闭注册。
 
-`main-slim` 镜像自身不带本地向量库，因此本方案新增了独立的 `pgvector` 服务。`docker compose up -d` 会等待 pgvector healthy 后再启动 Open WebUI；`compose.yaml` 通过 `PGVECTOR_DB_URL`、`EMBEDDING_*`、`RERANKING_*` 和 `RAG_TEMPLATE` 配置网页知识库。`setup_knowledge_base.py` 会幂等地创建「运维排障」知识库并上传三篇文档（使用 `.env` 中的管理员账号，可重复执行）。如果数据库里已经保存了旧的 `rag.*` 配置，修改 Compose 环境变量不会覆盖数据库中的持久配置，需要在 Open WebUI 管理设置或数据库配置中同步调整；本次部署已完成配置。
+`main-slim` 镜像自身不带本地向量库，因此本方案新增了独立的 `pgvector` 服务。`docker compose up -d` 会等待 pgvector healthy 后再启动 Open WebUI；`compose.yaml` 通过 `PGVECTOR_DB_URL`、`EMBEDDING_*`、`RERANKING_*` 和 `RAG_TEMPLATE` 配置网页知识库。`setup_knowledge_base.py --prune` 会幂等地创建或更新「运维排障」知识库、上传四篇文档并清理过期文件（使用 `.env` 中的管理员账号，可重复执行）。如果数据库里已经保存了旧的 `rag.*` 配置，修改 Compose 环境变量不会覆盖数据库中的持久配置，需要在 Open WebUI 管理设置或数据库配置中同步调整；本次部署已完成配置。
 
-浏览器打开 `http://<VM_IP>:3000`，使用 `.env` 中配置的管理员账号登录。普通对话可直接在模型列表中选择 DeepSeek；使用知识库时，进入「工作空间 → 知识库」可以看到「运维排障（3 个文件）」，新建对话后在输入框的 `+` 菜单中选择该知识库，再提问即可得到带引用来源的回答。终端 RAG 演示仍使用下面的命令，不依赖网页端。
+浏览器打开 `http://<VM_IP>:3000`，使用 `.env` 中配置的管理员账号登录。普通对话可直接在模型列表中选择 DeepSeek；使用知识库时，进入「工作空间 → 知识库」可以看到「运维排障（4 个文件）」，新建对话后在输入框的 `+` 菜单中选择该知识库，再提问即可得到带引用来源的回答。终端 RAG 演示仍使用下面的命令，不依赖网页端。
 
 如果需要把端口恢复为仅本机可访问，把 `compose.yaml` 的端口映射改回 `127.0.0.1:3000:8080` 后执行 `docker compose up -d` 即可。
 
@@ -149,22 +149,22 @@ Open WebUI 端口按实际使用要求映射为 `0.0.0.0:3000:8080`，浏览器�
 python test_rag.py
 
 # 单题演示
-python rag.py "test:2c14dbc 有多少层？"
+python rag.py "Open WebUI 模型列表为空，日志提示域名解析失败，应该怎样处理？"
 python rag.py "生产集群有多少个节点？"
 
 # 六题批量评测，生成 results-YYYYMMDD-HHMMSS.csv
 python evaluate.py
 ```
 
-验收范围为六题：前四题要求命中正确文件并给出可核对原文，后两题要求明确拒答，其中第五题由重排分数直接触发拒答，第六题由 DeepSeek 判断原文没有漏洞数量后拒答。
+验收范围为六题：前四题要求命中正确文件并给出可核对原文，后两题要求明确拒答。第五题的重排分为 0.0000，直接由重排阈值拒答；第六题的重排分为 0.9414，但文档没有提供磁盘占用信息，最终由 DeepSeek 拒答。
 
 网页知识库另做以下验证：
 
 ```text
 # 在 Open WebUI 中附加「运维排障」知识库后提问
-test:2c14dbc 有多少层？                 -> 13 层，带引用 [1#1]
-生产集群有多少个节点？                  -> 资料不足
-test:2c14dbc 的镜像漏洞数量是多少？     -> 资料不足
+Open WebUI 模型列表为空，日志提示域名解析失败，应该怎样处理？ -> 带引用回答，3 个引用来源
+生产集群有多少个节点？                                       -> 资料不足
+在 pgvector 中，Qwen3-Embedding-8B 的 2048 维 halfvec HNSW 索引占用多少磁盘空间？ -> 资料不足
 ```
 
-`check_services.py` 也会登录 Open WebUI 并调用检索接口，检查「运维排障」知识库确实能通过 pgvector 命中 `01-acr.md`。
+`check_services.py` 也会登录 Open WebUI 并调用检索接口，检查「运维排障」知识库确实能通过 pgvector 命中 `01-docker-network.md`。

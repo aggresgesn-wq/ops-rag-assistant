@@ -4,12 +4,12 @@ from datetime import datetime
 from rag import ask
 
 cases = [
-    ("ACR 镜像大小为空是否说明推送失败？", "01-acr.md", "不能仅凭大小判断，说明 OCI 解析问题"),
-    ("test:2c14dbc 有多少层？", "01-acr.md", "13 层，限定该标签"),
-    ("Pod 拉取私有镜像未授权，应该核对什么？", "02-pull.md", "命名空间、Secret 与 imagePullSecrets"),
-    ("Jenkins 构建 #53 成功能证明应用已更新吗？", "03-jenkins.md", "占位输出不能证明部署成功"),
-    ("生产集群有多少个节点？", "", "资料不足"),
-    ("test:2c14dbc 的镜像漏洞数量是多少？", "", "资料不足"),
+    ("Open WebUI 模型列表为空，日志提示域名解析失败，应该怎样处理？", "01-docker-network.md", "CleanupOnExit=no，重启 Docker 并刷新模型列表"),
+    ("浏览器登录 Open WebUI 报 Invalid request origin，应该检查哪个配置？", "02-openwebui-access.md", "WEBUI_URL 与 webui.url 必须和浏览器地址一致"),
+    ("上传文档时报 halfvec HNSW 超过 4000 维，应该怎样解决？", "03-pgvector-embedding.md", "Qwen3 MRL 输出 2048 维，pgvector 最大长度同步为 2048"),
+    ("如何确认 Open WebUI 知识库在强制重建后仍然保留？", "04-persistence-rebuild.md", "检查容器、知识库问答和两个命名卷"),
+    ("生产集群有多少个节点？", "", "重排分数低于阈值，直接拒答"),
+    ("在 pgvector 中，Qwen3-Embedding-8B 的 2048 维 halfvec HNSW 索引占用多少磁盘空间？", "", "重排分高但资料未提供磁盘占用，由模型拒答"),
 ]
 
 

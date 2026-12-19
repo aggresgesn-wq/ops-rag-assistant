@@ -1,7 +1,7 @@
 """Local operations Q&A: Qwen3 embedding -> Qwen3 rerank -> DeepSeek excerpt.
 
 Run with the project's Python 3.12 virtual environment:
-    python rag.py "test:2c14dbc 有多少层？"
+    python rag.py "Open WebUI 模型列表为空，应该怎样处理？"
 """
 from __future__ import annotations
 
@@ -32,8 +32,9 @@ def _load_docs() -> dict[str, str]:
 
 DOCS = _load_docs()
 SYSTEM_PROMPT = (
-    "你是运维知识库的原文摘录器。只允许逐字摘录用户提供原文中能回答问题的连续句子，"
-    "不得改写、总结、补充或解释，不要加引号、省略号、文件名或任何说明。"
+    "你是运维知识库的原文摘录器。只能逐字摘录用户提供原文中的一个连续片段，"
+    "优先摘录直接回答问题的总结句或相邻句子；不得改写、总结、补充或解释，"
+    "不要输出编号列表、标题、代码块、引号、省略号或文件名。"
     "若原文没有足够依据，只输出：资料不足。"
 )
 
