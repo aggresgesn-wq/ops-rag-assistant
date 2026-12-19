@@ -1,7 +1,7 @@
 # 项目二验收报告（API 模型版）
 
 验收日期：2026-12-19（Asia/Shanghai）
-验收结论：**通过**。四道可回答问题均命中正确文档并附可核对原文；两道无依据问题均明确拒答；容器强制重建后账号、模型列表、对话历史和问答结果均保留；Open WebUI 普通对话已通过 DeepSeek API 实测。
+验收结论：**通过**。四道可回答问题均命中正确文档并附可核对原文；两道无依据问题均明确拒答；容器强制重建后账号、模型列表、对话历史、网页知识库和问答结果均保留；Open WebUI 普通对话和网页知识库 RAG 均已通过 DeepSeek / Qwen3 API 实测。
 
 ## 1. 实际环境
 
@@ -14,10 +14,12 @@
 | Docker | Docker Engine 26.1.4，Docker Compose v2.27.1 |
 | Python | 3.12.16，`.venv` 虚拟环境；系统原有 Python 3.6 过旧未用于本项目 |
 | 既有服务 | 原 Dify 平台容器和 6.58 GB 镜像保留并继续运行 |
-| 本项目容器 | `rag-lab-open-webui-1`，镜像标签 `ghcr.io/open-webui/open-webui:main-slim`；宿主机直连地址 `http://192.168.80.154:3000` |
+| 本项目容器 | `rag-lab-open-webui-1`，镜像标签 `ghcr.io/open-webui/open-webui:main-slim`；`rag-lab-pgvector-1`，镜像标签 `pgvector/pgvector:pg16`；宿主机直连地址 `http://192.168.80.154:3000` |
 | Open WebUI | v0.14.3，Commit `8f8ff29b4c6e869049ccc915b2d73ab5ff3f03d4`，健康状态 healthy |
-| 镜像 ID | `51bf9c279743`；压缩后约 0.25 GiB，本机镜像解压大小 781 MB |
-| 镜像来源 | 直连 GHCR 过慢，从南京大学 GHCR 镜像源拉取后重打官方 tag；索引摘要与官方一致：`sha256:2fd7822caace87f6280511ac393ad943eef17abfdf6951b86b39f75c91fdf0c2` |
+| Open WebUI 镜像 | ID `51bf9c279743`；压缩后约 0.25 GiB，本机镜像解压大小 781 MB |
+| Open WebUI 镜像来源 | 直连 GHCR 过慢，从南京大学 GHCR 镜像源拉取后重打官方 tag；索引摘要与官方一致：`sha256:2fd7822caace87f6280511ac393ad943eef17abfdf6951b86b39f75c91fdf0c2` |
+| pgvector 镜像 | `pgvector/pgvector:pg16`，镜像 ID `a4e776abbb1b`，本机镜像大小 481 MB；PostgreSQL 16，`vector` 扩展 1.0.0 |
+| 网页向量表 | `document_chunk` 的 `vector` 列为 `halfvec(2048)`，HNSW `halfvec_cosine_ops` 索引，`m=16`、`ef_construction=64`，当前 6 个分段 |
 
 原设计面向 Ubuntu Server 24.04、4 vCPU/12 GB/60 GB。实际虚拟机为 CentOS 7.9、2 vCPU/8 GB，已通过增加 30 GB 磁盘满足原 40 GB 磁盘规划。由于嵌入、重排和对话都改走 API，不再需要本地模型常驻内存，资源反而比原方案更省。
 
@@ -25,12 +27,15 @@
 
 | 用途 | 提供方 | 模型 | 实测 |
 |---|---|---|---|
-| 文档嵌入 | SiliconFlow | `Qwen/Qwen3-Embedding-8B` | 成功，4096 维 |
+| 终端文档嵌入 | SiliconFlow | `Qwen/Qwen3-Embedding-8B` | 成功，默认 4096 维 |
+| 网页知识库嵌入 | SiliconFlow | `Qwen/Qwen3-Embedding-8B` | 成功，通过 MRL 输出 2048 维（pgvector HNSW 要求） |
 | 候选重排 | SiliconFlow | `Qwen/Qwen3-Reranker-8B` | 成功，单题重排后最高分 0.9976～0.9997 |
 | 问答摘录 | DeepSeek | `deepseek-chat` | 成功；当前官方 API 实际返回模型为 `deepseek-flash` |
 | 网页普通对话 | DeepSeek | `deepseek-flash`、`deepseek-v4-pro` | 两者出现在 Open WebUI 模型列表，已用 `deepseek-flash` 完成网页对话 |
 
-DeepSeek 侧提供的两把 API Key 都做过最小调用验证，部署使用第一把；SiliconFlow 密钥用于 Qwen3 Embedding 和 Reranker。所有密钥只写入虚拟机的 `/root/rag-lab/.env`（权限 600），不在本报告或交付压缩包中。
+Qwen3-Embedding-8B 支持 MRL，可以请求 1024 / 2048 / 2560 等维度（已实测 SiliconFlow 接口支持）。pgvector 的 HNSW 对 `halfvec` 的上限是 4000 维，因此网页知识库采用 2048 维，终端 RAG 保持默认 4096 维；Open WebUI 没有直接的 dimensions 设置，本项目通过其 `EMBEDDING_PREFIX_FIELD_NAME` 扩展在嵌入请求中附加 `dimensions=2048`。
+
+DeepSeek 侧提供的两把 API Key 都做过最小调用验证，部署使用第一把；SiliconFlow 密钥用于 Qwen3 Embedding 和 Reranker。所有密钥只保存在虚拟机的 `/root/rag-lab/.env`（权限 600）和 Open WebUI 的持久化配置数据库中，不在本报告或交付压缩包中。
 
 ## 3. 实际问答链路
 
@@ -46,6 +51,17 @@ DeepSeek 侧提供的两把 API Key 都做过最小调用验证，部署使用�
 ### 阈值适配说明
 
 原项目二方案把 `0.45` 用在本地的 BGE-M3 混合分上。替换为 Qwen3 后，问题“test:2c14dbc 有多少层？”的混合分只有约 0.352，若继续用 0.45 卡混合分会产生假阴性；但它的 Qwen3-Reranker 分数为 0.999。因此本部署将阈值移到**重排分数**上，混合分只负责召回，是否为有效依据由重排和后续 DeepSeek 摘录共同决定。
+
+### 网页知识库链路
+
+1. 使用 `setup_knowledge_base.py`（或 Open WebUI 管理 API）将三篇 `0*.md` 上传到「运维排障」知识库。
+2. Open WebUI 按 chunks 分段，共形成 6 个 `document_chunk`。
+3. Qwen3-Embedding-8B 通过 OpenAI 兼容接口生成 2048 维向量。
+4. 写入 `pgvector` 的 `halfvec(2048)` 列，并建立 HNSW 余弦索引。
+5. 查询时启用混合搜索，再由外部 `Qwen3-Reranker-8B` 重排。
+6. 受 `RAG_TEMPLATE` 约束，DeepSeek 只能使用检索资料，按 `[1#1]` 形式引用；资料不足时只回答“资料不足”。
+
+网页知识库已用 Open WebUI 的 Knowledge API 和浏览器界面分别验证；截图见 `docs/screenshots/kb-file.png`、`docs/screenshots/kb-list.png`、`docs/screenshots/rag-chat-sources.png`。
 
 ## 4. 六题实机验收
 
@@ -85,15 +101,23 @@ Jenkins 构建 #53 成功但页面没有变化 03-jenkins.md
 ### 服务巡检
 
 ```text
+python setup_knowledge_base.py
+复用已有知识库：运维排障
+跳过已上传文件：01-acr.md
+跳过已上传文件：02-pull.md
+跳过已上传文件：03-jenkins.md
+知识库就绪：运维排障，文件数 3
+
 python check_services.py
 Open WebUI 健康检查通过
+Open WebUI 网页知识库检索通过：01-acr.md
 DeepSeek 对话通过：deepseek-flash -> OK
 Qwen3 Embedding 通过：维度 4096
-Qwen3 Rerank 通过：最高分 0.9997665286064148
-Open WebUI、DeepSeek、Qwen3 Embedding、Qwen3 Rerank 均通过
+Qwen3 Rerank 通过：最高分 0.999765932559967
+Open WebUI、网页知识库、DeepSeek、Qwen3 Embedding、Qwen3 Rerank 均通过
 ```
 
-`check_services.py` 返回 0。`docker compose ps` 中 `rag-lab-open-webui-1` 为 healthy。
+`check_services.py` 返回 0。`docker compose ps` 中 `rag-lab-open-webui-1` 为 healthy，`rag-lab-pgvector-1` 为 healthy。`setup_knowledge_base.py` 可重复执行，已存在的知识库和文件会被复用/跳过。
 
 ## 6. Open WebUI 验证
 
@@ -107,7 +131,16 @@ Open WebUI、DeepSeek、Qwen3 Embedding、Qwen3 Rerank 均通过
 - 通过 Open WebUI 调用 `deepseek-flash` 提问“只回答 OK”，返回 `OK`，说明网页侧 DeepSeek 连接正常。
 - 通过 Open WebUI API 保存了一条真实对话，标题为 `New Chat`，用户消息为“请只回答：持久化测试通过”，助手回答为“持久化测试通过”。
 
-说明：`main-slim` 镜像不带本地向量组件，默认需要外部 pgvector 才能使用网页端知识库。本项目的知识问答入口是 `rag.py`；网页端按原方案只承担普通对话和模型对照，因此没有启用 pgvector，也没有把网页对话作为 RAG 验收依据。
+### 网页知识库验收
+
+- `main-slim` 自身不带本地向量组件，因此接入独立的 `pgvector/pgvector:pg16` 服务；Open WebUI 通过 `PGVECTOR_DB_URL` 连接。两个容器均为 healthy。
+- `setup_knowledge_base.py` 创建「运维排障」知识库并上传三篇文档，状态全部 `completed`；知识库文件数为 3，`document_chunk` 为 6 个分段。
+- 网页知识库使用 `Qwen/Qwen3-Embedding-8B`（请求参数 `dimensions=2048`）写入 `halfvec(2048)` 列，HNSW 余弦索引建立成功；直接调用 Qwen3 仍验证 4096 维默认输出。
+- `Qwen/Qwen3-Reranker-8B` 已配置为外部 reranker；Open WebUI 检索结果包含重排分数（例如 0.998、0.000008）。
+- 通过网页界面和 API 提问“test:2c14dbc 有多少层？”，助手返回“test:2c14dbc 共 13 层 [1#1]。”，页面显示 01-acr.md、02-pull.md、03-jenkins.md 三个引用来源。
+- 将 RAG 模板改为严格规则后，“生产集群有多少个节点？”和“test:2c14dbc 的镜像漏洞数量是多少？”均返回“资料不足”，没有使用模型自身知识补充。
+- 通过 Open WebUI API 保存了带知识库的真实对话「层数查询」，对话中保留 3 个引用来源；浏览器截图为 `docs/screenshots/kb-file.png`、`docs/screenshots/kb-list.png` 和 `docs/screenshots/rag-chat-sources.png`。
+- 网页知识库使用 2048 维以适配 pgvector halfvec HNSW 上限；终端 `rag.py` 保持默认 4096 维。
 
 ### 浏览器模型列表为空的排查记录
 
@@ -120,6 +153,7 @@ Open WebUI、DeepSeek、Qwen3 Embedding、Qwen3 Rerank 均通过
 ```bash
 docker compose up -d --force-recreate
 docker compose ps
+python setup_knowledge_base.py
 python check_services.py
 python rag.py "test:2c14dbc 有多少层？"
 ```
@@ -130,21 +164,22 @@ python rag.py "test:2c14dbc 有多少层？"
 - 管理员仍可登录，角色仍为 admin；
 - 模型列表仍为 `deepseek-flash`、`deepseek-v4-pro`；
 - 已保存对话仍可读取，消息数为 2，助手回答仍为“持久化测试通过”；
+- 网页知识库仍为 3 个文件、6 个分段，`setup_knowledge_base.py` 幂等跳过三篇文件；网页检索仍命中 `01-acr.md`；
 - 第 2 题重新调用，仍返回 `01-acr.md` 和“13 层”的原文摘录；
-- `rag-lab_knowledge` 命名卷保留，整个过程中没有执行 `docker compose down -v`。
+- `rag-lab_knowledge` 和 `rag-lab_pgvector` 命名卷保留，整个过程中没有执行 `docker compose down -v`。
 
 ## 8. 资源记录
 
-- 四次实际问答采样期间，Open WebUI 容器内存约 **225.4～225.7 MiB**。
-- 宿主可用内存约 **4.50～4.57 GiB**（同时运行 Dify 和本项目）。
+- 最终强制重建前后采样：Open WebUI 容器内存约 **238.5～239.2 MiB**，pgvector 约 **25.0～27.6 MiB**。
+- 宿主可用内存约 **4.6 GiB**（同时运行 Dify 和本项目）。
 - 根分区可用约 **35 GB**。
 - 无本地 Ollama、Qwen2.5 或 BGE-M3 进程；模型推理和嵌入由 API 完成。
-- 容器仅 Open WebUI 一项，CPU 占用在采样时约 1% 量级。未做并发压测，不据此宣称生产容量。
+- 本项目两个容器在采样时 CPU 占用约 0.4% 量级（pgvector 约 0.0%）。未做并发压测，不据此宣称生产容量。
 
 ## 9. 限制与后续
 
-1. 只有三篇短文档和六个验收题；0.45 是当前测试集上的起始阈值，新版或更多文档应重新标定。
+1. 只有三篇短文档和六个终端验收题，网页知识库另做两道拒答测试；0.45 是当前测试集上的起始阈值，新版或更多文档应重新标定。
 2. 问题、候选文档会发送到 DeepSeek 和 SiliconFlow；生产使用前需评估数据合规和 API 成本。
 3. DeepSeek 官方 `/v1/models` 当前返回 `deepseek-flash` 与 `deepseek-v4-pro`；本项目命令行使用兼容别名 `deepseek-chat`，实际由 `deepseek-flash` 返回。
-4. Open WebUI `main-slim` 的网页知识库需要额外的 pgvector 服务，本报告未启用；核心 RAG 在命令行。
+4. 网页知识库已启用，依赖 Open WebUI `main-slim` 之外的 pgvector 服务；目前仅有 3 篇文档、6 个分段，2048 维嵌入的召回质量未与终端 RAG 的 4096 维做系统对照。
 5. 镜像维护和 API Key 属于外部依赖；本次未把密钥写入 Git 或交付包。原设计中的 `check_ollama.py` / `test_ollama.py` 已由 `check_services.py` 和 `test_rag.py` 取代。

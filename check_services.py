@@ -1,4 +1,4 @@
-"""Check Open WebUI, DeepSeek chat, Qwen3 embedding and Qwen3 rerank."""
+"""Check Open WebUI, web knowledge retrieval, DeepSeek chat, Qwen3 embedding and Qwen3 rerank."""
 from __future__ import annotations
 
 import os
@@ -31,10 +31,51 @@ def check():
     }
 
     try:
-        response = requests.get("http://127.0.0.1:3000/health", timeout=10)
+        web_base = env("OPENWEBUI_URL", "http://127.0.0.1:3000").rstrip("/")
+        response = requests.get(web_base + "/health", timeout=10)
         if response.status_code != 200:
             return 2, "Open WebUI 健康检查失败：" + str(response.status_code)
         print("Open WebUI 健康检查通过")
+
+        response = requests.post(
+            web_base + "/api/v1/auths/signin",
+            json={
+                "email": env("WEBUI_ADMIN_EMAIL"),
+                "password": env("WEBUI_ADMIN_PASSWORD"),
+            },
+            timeout=30,
+        )
+        if response.status_code != 200:
+            return 2, "Open WebUI 管理员登录失败：" + str(response.status_code)
+        knowledge_headers = {"Authorization": "Bearer " + response.json()["token"]}
+
+        response = requests.get(web_base + "/api/v1/knowledge/?page=1", headers=knowledge_headers, timeout=30)
+        if response.status_code != 200:
+            return 2, "Open WebUI 知识库列表读取失败：" + str(response.status_code)
+        knowledge_bases = response.json().get("items", [])
+        knowledge_base = next((item for item in knowledge_bases if item.get("name") == "运维排障"), None)
+        if knowledge_base is None:
+            return 2, "Open WebUI 网页知识库“运维排障”不存在，请先运行 python setup_knowledge_base.py"
+        response = requests.post(
+            web_base + "/api/v1/retrieval/query/collection",
+            headers=knowledge_headers,
+            json={
+                "collection_names": [knowledge_base["id"]],
+                "query": "test:2c14dbc 有多少层？",
+                "k": 1,
+            },
+            timeout=120,
+        )
+        if response.status_code != 200:
+            return 2, "Open WebUI 知识库检索失败：" + str(response.status_code) + " " + response.text[:200]
+        try:
+            metadata = response.json()["metadatas"][0][0]
+            top_name = metadata.get("name") or metadata.get("source")
+        except (KeyError, IndexError, TypeError):
+            return 3, "Open WebUI 知识库检索响应结构异常"
+        if top_name != "01-acr.md":
+            return 3, "Open WebUI 知识库检索命中错误：" + str(top_name)
+        print("Open WebUI 网页知识库检索通过：" + str(top_name))
 
         response = requests.post(
             ds_base + "/chat/completions",
@@ -107,7 +148,7 @@ def check():
         return 2, "网络请求失败：" + str(exc)
     except (KeyError, ValueError, RuntimeError) as exc:
         return 3, "检查失败：" + str(exc)
-    return 0, "Open WebUI、DeepSeek、Qwen3 Embedding、Qwen3 Rerank 均通过"
+    return 0, "Open WebUI、网页知识库、DeepSeek、Qwen3 Embedding、Qwen3 Rerank 均通过"
 
 
 if __name__ == "__main__":
