@@ -1,4 +1,4 @@
-# OpsRAG Assistant 保姆级复现教程
+# 基于 Docker、LangChain 与 Ollama 的运维故障问答系统 —— 保姆级复现教程
 
 > 适用仓库：<https://github.com/aggresgesn-wq/ops-rag-assistant><br>
 > 实测环境：CentOS Linux 7.9、2 vCPU、7.6 GiB 内存、Docker 26.1.4、Compose v2.27.1、Python 3.12<br>

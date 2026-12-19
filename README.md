@@ -1,4 +1,4 @@
-# OpsRAG Assistant
+# 基于 Docker、LangChain 与 Ollama 的运维故障问答系统
 
 > 本地运维故障问答系统（API 模型版）<br>
 > A verifiable DevOps troubleshooting RAG assistant powered by Qwen3 Embedding/Reranker and DeepSeek.
