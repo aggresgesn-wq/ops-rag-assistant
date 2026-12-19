@@ -1,0 +1,8 @@
+NAME                   IMAGE                                     COMMAND                  SERVICE      CREATED          STATUS                    PORTS
+rag-lab-ollama-1       ollama/ollama:latest                      "/bin/ollama serve"      ollama       13 minutes ago   Up 13 minutes (healthy)   0.0.0.0:11434->11434/tcp
+rag-lab-open-webui-1   ghcr.io/open-webui/open-webui:main-slim   "bash start.sh"          open-webui   13 minutes ago   Up 13 minutes (healthy)   0.0.0.0:3000->8080/tcp
+rag-lab-pgvector-1     pgvector/pgvector:pg16                    "docker-entrypoint.s…"   pgvector     21 minutes ago   Up 21 minutes (healthy)   5432/tcp
+rag-lab-rag-api-1      rag-lab-rag-api                           "python -m uvicorn r…"   rag-api      13 minutes ago   Up 13 minutes (healthy)   
+
+NAME                ID              SIZE      MODIFIED       
+deepseek-r1:1.5b    e0979632db5a    1.1 GB    54 minutes ago    

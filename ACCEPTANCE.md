@@ -41,7 +41,7 @@ Open WebUI 发布到 VM 的 `0.0.0.0:3000`，Ollama 发布到 `0.0.0.0:11434`，
 
 - `test_rag.py`：输出 `8 lexical + 2 citation + 4 interface checks passed`。
 - `test_chain.py`：6 个 unittest 通过，验证真实 LangChain Runnable、证据门控、引文校验、内部 API 鉴权和流式响应。
-- `evaluate.py`：九题全部“符合”；7 道可回答题命中正确文件并附来源，2 道无依据题返回“资料不足”。最终结果见虚拟机 `reports/results-20261219-122114.csv`。
+- `evaluate.py`：九题全部“符合”；7 道可回答题命中正确文件并附来源，2 道无依据题返回“资料不足”。最终结果见 [docs/results/evaluate-20261219.csv](docs/results/evaluate-20261219.csv)。
 - `check_services.py`：Open WebUI 网页知识库检索、DeepSeek API、Ollama 本地聊天、`ops-rag` 真实问答、Qwen3 Embedding、Qwen3 Rerank 全部通过。
 - 强制重建：执行 `docker compose up -d --force-recreate` 后，Open WebUI、pgvector、Ollama、rag-api 重新创建；`ollama list` 仍显示 `deepseek-r1:1.5b`；知识库仍为 8 个文件；重建后 `check_services.py` 再次通过。
 - 直连访问：宿主机访问 `http://<VM_IP>:3000/` 返回 HTTP 200；带浏览器 Origin 的登录请求返回 200；`http://<VM_IP>:11434/api/tags` 返回 200。

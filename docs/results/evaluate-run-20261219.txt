@@ -1,0 +1,2 @@
+ Container rag-lab-ollama-1  Running
+/reports/results-20261219-124304.csv

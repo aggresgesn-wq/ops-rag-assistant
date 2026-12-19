@@ -1,0 +1,37 @@
+﻿问题,期望文件,人工核对要点,候选文档与得分,回答,耗时秒,来源或拒答检查,人工判定
+Open WebUI 模型列表为空，日志提示域名解析失败，应该怎样处理？,01-docker-network.md,CleanupOnExit=no，重启 Docker 并刷新模型列表,"候选 01-docker-network.md rerank=0.9997
+候选 08-ollama-rag.md rerank=0.2671
+候选 02-openwebui-access.md rerank=0.0189
+链路判定: verified_excerpt",处理方式是：把 `/etc/firewalld/firewalld.conf` 的 `CleanupOnExit` 设为 `no`，再执行 `systemctl restart docker` 重建 Docker NAT 链，最后刷新 Open WebUI 的模型列表。 [01-docker-network.md],6.09,符合,
+浏览器登录 Open WebUI 报 Invalid request origin，应该检查哪个配置？,02-openwebui-access.md,WEBUI_URL 与 webui.url 必须和浏览器地址一致,"候选 02-openwebui-access.md rerank=0.9996
+候选 08-ollama-rag.md rerank=0.1381
+候选 01-docker-network.md rerank=0.0127
+链路判定: verified_excerpt",登录报 Invalid request origin 时，应检查 `.env` 中的 `WEBUI_URL` 和 Open WebUI 数据库中的 `webui.url` 是否与浏览器实际访问地址一致；不一致时，两者都要改成浏览器地址栏中的协议、主机和端口，然后重建 Open WebUI 容器。 [02-openwebui-access.md],3.04,符合,
+上传文档时报 halfvec HNSW 超过 4000 维，应该怎样解决？,03-pgvector-embedding.md,Qwen3 MRL 输出 2048 维，pgvector 最大长度同步为 2048,"候选 03-pgvector-embedding.md rerank=0.9997
+候选 04-persistence-rebuild.md rerank=0.0016
+候选 08-ollama-rag.md rerank=0.0007
+链路判定: verified_excerpt",上传文档报 halfvec HNSW 超过 4000 维时，应让嵌入模型输出不超过 4000 维的向量；本项目用 Qwen3-Embedding-8B 的 MRL 把网页知识库降到 2048 维，并同步把 pgvector 的最大向量长度设为 2048。 [03-pgvector-embedding.md],1.83,符合,
+如何确认 Open WebUI 知识库在强制重建后仍然保留？,04-persistence-rebuild.md,检查容器、知识库问答和命名卷（含 Ollama models),"候选 04-persistence-rebuild.md rerank=0.9989
+候选 08-ollama-rag.md rerank=0.9786
+候选 02-openwebui-access.md rerank=0.5022
+链路判定: verified_excerpt",确认方法是：强制重建后执行 `docker compose ps`，登录 Open WebUI 检查「运维排障」知识库和带引用的问答仍然存在，并用 `docker volume ls` 确认 `rag-lab_knowledge`、`rag-lab_pgvector` 与 `rag-lab_models` 三个命名卷仍在。 [04-persistence-rebuild.md],1.68,符合,
+test:2c14dbc 有多少层？,05-acr.md,13 层且限定该标签,"候选 05-acr.md rerank=0.9992
+候选 03-pgvector-embedding.md rerank=0.0001
+候选 08-ollama-rag.md rerank=0.0000
+链路判定: verified_excerpt",改用 Docker V2 manifest 重新推送后，测试镜像 test:2c14dbc 显示 543.716 MB，共 13 层。 [05-acr.md],1.19,符合,
+Pod 拉取私有镜像未授权，应该核对什么？,06-pull.md,命名空间、Secret 和 imagePullSecrets,"候选 06-pull.md rerank=0.9997
+候选 05-acr.md rerank=0.8559
+候选 08-ollama-rag.md rerank=0.0023
+链路判定: verified_excerpt",先查看 Pod 事件，若提示未授权，检查对应命名空间中的 docker-registry 类型 Secret，核对 Deployment 中 imagePullSecrets 的名称及仓库域名。 [06-pull.md],1.63,符合,
+Jenkins 构建 #53 成功能证明应用已更新吗？,07-jenkins.md,占位输出不能证明部署成功,"候选 07-jenkins.md rerank=0.9977
+候选 06-pull.md rerank=0.0034
+候选 08-ollama-rag.md rerank=0.0001
+链路判定: verified_excerpt",构建 #11 与 #53 的部署阶段为占位输出，成功状态不能证明应用已更新。 [07-jenkins.md],1.68,符合,
+生产集群有多少个节点？,,重排分数低于阈值，直接拒答,"候选 03-pgvector-embedding.md rerank=0.0000
+候选 06-pull.md rerank=0.0000
+候选 08-ollama-rag.md rerank=0.0000
+链路判定: low_relevance",资料不足,1.91,符合,
+在 pgvector 中，Qwen3-Embedding-8B 的 2048 维 halfvec HNSW 索引占用多少磁盘空间？,,重排分高但资料未提供磁盘占用，由模型拒答,"候选 03-pgvector-embedding.md rerank=0.9354
+候选 08-ollama-rag.md rerank=0.0034
+候选 04-persistence-rebuild.md rerank=0.0002
+链路判定: no_verified_excerpt",资料不足,2.65,符合,

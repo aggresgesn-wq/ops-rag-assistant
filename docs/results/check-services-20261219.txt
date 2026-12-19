@@ -1,0 +1,9 @@
+Open WebUI 健康检查通过
+Open WebUI 网页知识库检索通过：01-docker-network.md
+DeepSeek API 对话通过：deepseek-flash -> OK
+Ollama DeepSeek-R1 本地生成通过：deepseek-r1:1.5b
+Open WebUI 已发现 LangChain ops-rag 模型
+Open WebUI → rag-api → LCEL → DeepSeek API 实际问答通过
+Qwen3 Embedding 通过：维度 4096
+Qwen3 Rerank 通过：最高分 0.9997614026069641
+Open WebUI、DeepSeek API、Ollama 本地聊天、网页知识库、Qwen3 Embedding、Qwen3 Rerank 均通过

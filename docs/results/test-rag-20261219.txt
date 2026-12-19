@@ -1,0 +1,10 @@
+ Container rag-lab-ollama-1  Running
+Open WebUI 模型列表为空 01-docker-network.md
+Invalid request origin 02-openwebui-access.md
+halfvec HNSW 超过 4000 维 03-pgvector-embedding.md
+强制重建 命名卷 04-persistence-rebuild.md
+test:2c14dbc 有多少层 05-acr.md
+Pod 拉取私有镜像未授权 06-pull.md
+Jenkins 构建 #53 成功能证明应用已更新吗 07-jenkins.md
+Ollama 模型未下载如何检查 08-ollama-rag.md
+8 lexical + 2 citation + 4 interface checks passed

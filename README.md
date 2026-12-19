@@ -1,6 +1,6 @@
 # 基于 Docker、LangChain 与 Ollama 的运维故障问答系统
 
-采用 Qwen3-Embedding-8B 嵌入、Qwen3-Reranker-8B 重排、DeepSeek API 对话，并保留 Ollama 本地 DeepSeek-R1 聊天的运维故障问答系统。
+采用 Qwen3-Embedding-8B 嵌入、Qwen3-Reranker-8B 重排和 DeepSeek API 对话，并保留 Ollama 本地 `deepseek-r1:1.5b` 聊天入口的运维故障问答系统。
 
 本项目面向 Linux、Docker、Jenkins、ACR 等运维排障场景。以真实脱敏记录为知识来源，返回可核对的原文及文件名；资料不足时拒答，不自动执行任何运维命令。
 
@@ -70,6 +70,7 @@ rag-lab/
 ├── .env.example           # 配置模板，无真实凭据
 ├── TUTORIAL.md            # 部署和复现方法（已在本机执行）
 ├── ACCEPTANCE.md          # 本次实际验收记录
+├── docs/results/          # 本次真实运行日志、服务巡检与九题评估 CSV
 └── docs/archive/          # 旧 API 版文档、依赖锁和历史测试结果
 ```
 
@@ -95,7 +96,51 @@ docker compose run --rm rag-cli evaluate.py
 
 详见 [部署教程](TUTORIAL.md) 和 [验收清单](ACCEPTANCE.md)。
 
-本次虚拟机验收结果：`test_rag.py` 的 14 项检查通过；`test_chain.py` 的 6 个 unittest 通过；`evaluate.py` 九题全部“符合”（7 题有来源、2 题拒答）；`check_services.py` 的 DeepSeek API、Ollama 本地聊天、网页知识库和 Qwen3 检查全部通过；强制重建后模型、知识库与问答链路保持可用。
+## 实测结果
+
+2026-12-19 在 CentOS 7.9、2 vCPU / 7.6 GiB、Docker 26.1.4 / Docker Compose v2.27.1 的虚拟机上实际执行。原始日志和 CSV 见 [docs/results/](docs/results/)，以下内容取自这些文件。
+
+**服务巡检**（[完整输出](docs/results/check-services-20261219.txt)）：
+
+```text
+Open WebUI 健康检查通过
+Open WebUI 网页知识库检索通过：01-docker-network.md
+DeepSeek API 对话通过：deepseek-flash -> OK
+Ollama DeepSeek-R1 本地生成通过：deepseek-r1:1.5b
+Open WebUI 已发现 LangChain ops-rag 模型
+Open WebUI → rag-api → LCEL → DeepSeek API 实际问答通过
+Qwen3 Embedding 通过：维度 4096
+Qwen3 Rerank 通过：最高分 0.9997614026069641
+```
+
+**自动化测试**：`test_rag.py` 通过 `8 lexical + 2 citation + 4 interface checks`；`test_chain.py` 运行 6 个 unittest，全部 OK。原始输出：[test_rag](docs/results/test-rag-20261219.txt)、[test_chain](docs/results/test-chain-20261219.txt)。
+
+**九题评估**：`docker compose run --rm rag-cli evaluate.py` 生成 [evaluate-20261219.csv](docs/results/evaluate-20261219.csv)，9 题全部“符合”：
+
+| # | 问题 | 实际结果 |
+|---|---|---|
+| 1 | Open WebUI 模型列表为空，日志提示域名解析失败 | 命中 `01-docker-network.md` |
+| 2 | 浏览器登录报 Invalid request origin | 命中 `02-openwebui-access.md` |
+| 3 | 上传文档报 halfvec HNSW 超过 4000 维 | 命中 `03-pgvector-embedding.md` |
+| 4 | 如何确认知识库在强制重建后仍然保留 | 命中 `04-persistence-rebuild.md` |
+| 5 | test:2c14dbc 有多少层？ | 命中 `05-acr.md`，回答含 13 层 |
+| 6 | Pod 拉取私有镜像未授权 | 命中 `06-pull.md` |
+| 7 | Jenkins 构建 #53 成功能证明应用已更新吗？ | 命中 `07-jenkins.md` |
+| 8 | 生产集群有多少个节点？ | 资料不足（低相关拒答） |
+| 9 | pgvector 2048 维 halfvec HNSW 占用多少磁盘空间？ | 资料不足（引文校验拒答） |
+
+实际回答示例：
+
+```text
+Q1: 处理方式是：把 `/etc/firewalld/firewalld.conf` 的 `CleanupOnExit` 设为 `no`，再执行 `systemctl restart docker` 重建 Docker NAT 链，最后刷新 Open WebUI 的模型列表。 [01-docker-network.md]
+Q5: 改用 Docker V2 manifest 重新推送后，测试镜像 test:2c14dbc 显示 543.716 MB，共 13 层。 [05-acr.md]
+Q8: 资料不足
+Q9: 资料不足
+```
+
+**运行状态**：4 个常驻容器均 `healthy`，Ollama 中存在 `deepseek-r1:1.5b`（1.1 GB），见 [runtime-20261219.txt](docs/results/runtime-20261219.txt)。
+
+**持久化**：执行 `docker compose up -d --force-recreate` 后，`models`、`knowledge`、`pgvector` 三个命名卷保留，知识库仍为 8 个文件，`check_services.py` 再次通过；详细记录见 [ACCEPTANCE.md](ACCEPTANCE.md)。
 
 ## 开源参考与设计借鉴
 
